@@ -12,6 +12,8 @@ export interface BoardRow {
   stale: boolean;
   multiplier: number;
   pendingAt?: number;
+  marketPrice?: number;
+  premiumBps?: number;
 }
 
 export interface ListingRow {
@@ -45,7 +47,17 @@ export interface BasketJson {
   totalSupply: string;
   navPerUnit: number;
   navFresh: boolean;
-  components: { token: Address; symbol: string; unitAmount: string; sharesPerUnit: string; feed: Address }[];
+  components: {
+    token: Address;
+    symbol: string;
+    unitAmount: string;
+    sharesPerUnit: string;
+    feed: Address;
+    pool?: Address;
+    marketPrice?: number;
+  }[];
+  /** Valued at Aerodrome pool TWAPs; present when every component has a pool. */
+  market?: { navPerUnit: number; premiumBps?: number };
 }
 
 export class ApiError extends Error {
