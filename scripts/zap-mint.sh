@@ -7,7 +7,11 @@
 # Uses `cast send`, not `forge script`: forge simulates scripts on a local fork, where B20 stock
 # precompiles can't execute (code == 0xef), so any mint would revert before broadcasting.
 #
-#   BASE_RPC_URL=https://base-rpc.publicnode.com ACCOUNT=my-wallet ./scripts/zap-mint.sh
+#   BASE_RPC_URL=https://mainnet.base.org ACCOUNT=my-wallet ./scripts/zap-mint.sh
+#
+# Safe to rerun: it skips the swap when the wallet already holds enough USDC and the approval when
+# the allowance is already there. (publicnode.com refuses cast's receipt polling as an "archive
+# request", so a step can succeed and still print an error; just run it again.)
 #   DRY_RUN=1 ./scripts/zap-mint.sh          # quotes only, sends nothing, needs no keystore
 #
 # Env: ACCOUNT (foundry keystore, default my-wallet), UNITS (basket units, default 0.005),
@@ -57,26 +61,43 @@ fi
 
 ME=$(cast wallet address --account "$ACCOUNT")
 BAL=$(cast balance "$ME" --rpc-url "$RPC")
-echo "  wallet     $ME ($(eth "$BAL"))"
+USDC_BAL=$(cast call "$USDC" 'balanceOf(address)(uint256)' "$ME" --rpc-url "$RPC" | first)
+ALLOWANCE=$(cast call "$USDC" 'allowance(address,address)(uint256)' "$ME" "$ZAP" --rpc-url "$RPC" | first)
+echo "  wallet     $ME ($(eth "$BAL"), $(usd "$USDC_BAL") USDC)"
+
+# Resume: enough USDC already (e.g. from an earlier run) -> skip the swap, cap the budget at the balance.
+NEED_SWAP=1
+if (( USDC_BAL >= NEED * 10050 / 10000 )); then
+  NEED_SWAP=0
+  (( MAX_USDC > USDC_BAL )) && MAX_USDC=$USDC_BAL
+  echo "  resume     already holding enough USDC: skipping the swap, max $(usd "$MAX_USDC")"
+fi
+NEED_APPROVE=1
+(( ALLOWANCE >= MAX_USDC )) && NEED_APPROVE=0
+
 GAS_RESERVE=200000000000000 # 0.0002 ETH for three transactions on Base
-if (( BAL < ETH_IN + GAS_RESERVE )); then
+if (( NEED_SWAP && BAL < ETH_IN + GAS_RESERVE )); then
   echo "Not enough ETH: need $(eth $(( ETH_IN + GAS_RESERVE ))) including a gas reserve." >&2
   exit 1
 fi
 
-read -r -p "Send these 3 transactions? [y/N] " ok
+read -r -p "Send $(( NEED_SWAP + NEED_APPROVE + 1 )) transaction(s)? [y/N] " ok
 [[ "$ok" == "y" || "$ok" == "Y" ]] || { echo "Aborted."; exit 1; }
 
-echo "1/3 swap ETH -> USDC"
-cast send "$UNI_ROUTER" 'exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))' \
-  "($WETH,$USDC,500,$ME,$ETH_IN,$MAX_USDC,0)" --value "$ETH_IN" \
-  --account "$ACCOUNT" --rpc-url "$RPC" | grep -E "^(status|transactionHash)"
+if (( NEED_SWAP )); then
+  echo "swap ETH -> USDC"
+  cast send "$UNI_ROUTER" 'exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))' \
+    "($WETH,$USDC,500,$ME,$ETH_IN,$MAX_USDC,0)" --value "$ETH_IN" \
+    --account "$ACCOUNT" --rpc-url "$RPC" | grep -E "^(status|transactionHash)"
+fi
 
-echo "2/3 approve USDC"
-cast send "$USDC" 'approve(address,uint256)' "$ZAP" "$MAX_USDC" \
-  --account "$ACCOUNT" --rpc-url "$RPC" | grep -E "^(status|transactionHash)"
+if (( NEED_APPROVE )); then
+  echo "approve USDC"
+  cast send "$USDC" 'approve(address,uint256)' "$ZAP" "$MAX_USDC" \
+    --account "$ACCOUNT" --rpc-url "$RPC" | grep -E "^(status|transactionHash)"
+fi
 
-echo "3/3 mint $UNITS $SYMBOL"
+echo "mint $UNITS $SYMBOL"
 DEADLINE=$(( $(date +%s) + 1200 ))
 cast send "$ZAP" 'mintWithUsdc(address,uint256,uint256,address,address[],uint256)' \
   "$BASKET" "$UNITS_WEI" "$MAX_USDC" "$ME" "$POOLS" "$DEADLINE" \
