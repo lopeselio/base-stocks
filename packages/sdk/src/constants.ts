@@ -29,6 +29,8 @@ export const BASE_STOCKS_DEPLOYMENTS = {
   bMAG7: "0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF",
   /** Buy/sell any StockBasket with USDC via Aerodrome Slipstream. */
   basketZap: "0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1",
+  /** Guarded bMAG7 / USD price (Chainlink AggregatorV3 + Morpho Blue `price()`). */
+  bMAG7Oracle: "0x896eAb049D3Fba66bf0d4651A42dFe8A779C21E4",
 } as const satisfies Record<string, Address>;
 
 export interface KnownStock {
