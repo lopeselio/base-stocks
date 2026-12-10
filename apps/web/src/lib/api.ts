@@ -12,6 +12,8 @@ export interface BoardRow {
   stale: boolean;
   multiplier: number;
   pendingAt?: number;
+  feed: Address;
+  pool?: Address;
   marketPrice?: number;
   premiumBps?: number;
 }
