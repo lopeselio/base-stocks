@@ -7,6 +7,7 @@
 | BasketFactory | [`0x370EC470Da0294f938c5eA11Ddf3F69Dac575021`](https://basescan.org/address/0x370EC470Da0294f938c5eA11Ddf3F69Dac575021) |
 | bMAG7 (StockBasket, "Base Mag7") | [`0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF`](https://basescan.org/address/0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF) |
 | BasketZap | [`0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1`](https://basescan.org/address/0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1) |
+| BasketOracle (bMAG7 / USD, guarded) | [`0x896eAb049D3Fba66bf0d4651A42dFe8A779C21E4`](https://basescan.org/address/0x896eAb049D3Fba66bf0d4651A42dFe8A779C21E4) |
 
 - Deployed 2026-11-05 in block 53550909 with `script/DeployMag7.s.sol`, for 0.0000311 ETH of gas in total.
 - Transactions: [`0x0761ba4d…1273`](https://basescan.org/tx/0x0761ba4dbc8b97b720bd0fec845134cf1a26793d0dea52301d1351e9bff11273) (factory) and
@@ -38,3 +39,15 @@ native B20 precompiles from Solidity on mainnet.
   zap holds no USDC afterwards. This is the first end-to-end run against the real B20 precompiles (fork
   tests use `B20Mock`): Slipstream pools paying out B20 tokens, and `StockBasket.mint` pulling them in.
 - Done with `scripts/zap-mint.sh`, from a wallet that started with only ETH.
+
+### BasketOracle (bMAG7)
+
+- Deployed 2026-12-11 in block 68712518 with `script/DeployOracle.s.sol`, for 0.0000122 ETH of gas.
+  Transaction: [`0x6d723ceb…9bd7`](https://basescan.org/tx/0x6d723ceb7ff6af2565a71e9daafd0ab2a3504dbf19b2d96a6aa46eece2d09bd7).
+- Parameters: `maxFeedAge` 26h, `twapWindow` 30 min, `maxDeviationBps` 1000 (10%), `minLiquidity` 1e9,
+  `allowPoolOnly` false. It uses the seven Mag7 USDC Slipstream pools listed in `script/DeployOracle.s.sol`.
+  No owner, no admin, no upgrade path.
+- Verified after deploy: the runtime bytecode matches the compiled contract (immutables masked).
+  `navPerUnit()` = **$242.819107436**, equal to `StockBasket.nav()` to the wei, with 0 components priced
+  from pools (feeds fresh). `latestRoundData` answered `24281910743` (8 decimals), and Morpho `price()`
+  answered `242819107436e18` (USDC raw per bMAG7 raw, 1e36-scaled).
