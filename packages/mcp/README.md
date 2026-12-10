@@ -5,11 +5,11 @@ StockBaskets on Base. No tool signs or sends a transaction.
 
 | Tool | What it returns |
 |---|---|
-| `list_stocks` | Search ~300 stocks by ticker or company: address, NAV, multiplier |
-| `get_stock` | Onchain state for one stock: multiplier, scheduled change, supply, live price with staleness |
+| `list_stocks` | Search ~490 stocks by ticker or company: address, NAV, multiplier |
+| `get_stock` | Onchain state for one stock: multiplier, scheduled change, supply, live price with staleness, 24/7 pool price and the best of the two |
 | `get_prices` | Live Chainlink prices for every stock with a feed, with `stale` flags |
 | `get_portfolio` | A wallet's stock positions: tokens, underlying shares, USD value |
-| `get_basket` | A StockBasket's composition, NAV per unit and feed freshness |
+| `get_basket` | A StockBasket's composition, NAV per unit, feed freshness, market value per unit and premium/discount |
 | `list_baskets` | All baskets in a BasketFactory |
 | `preview_basket_mint` | Exact stock amounts needed to mint N basket units |
 | `get_corporate_action` | Dividend/split details by announcement UUID |

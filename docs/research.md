@@ -8,7 +8,8 @@ Verified against Base mainnet and `api.coinbase.com` on **2026-11-05**. Anything
 - Every stock is a **B20** token, an ERC-20 extension implemented as a Base-native precompile.
   Addresses share the `0xb2000000…` prefix. There is no per-asset verified contract on Basescan.
 - `decimals()` = **8** (checked: TSLAc).
-- 298 listed stocks as of today (`GET /v1/tokenized-stocks?page_size=500`).
+- 298 listed stocks on 2026-11-05, **488 on 2026-12-10** (`GET /v1/tokenized-stocks?page_size=500`, two pages).
+  Only 13 of the 488 carry a `nav_price`.
 - Issuer: Coinbase Onchain SPV Ltd (ADGM). Holding and transfer are permissionless; mint/redeem is
   KYC'd and restricted to Authorized Participants.
 
@@ -51,8 +52,24 @@ Verified against Base mainnet and `api.coinbase.com` on **2026-11-05**. Anything
   *per share* (needs × multiplier)? The docs say "Token Price = Underlying Equity Market Price ×
   Multiplier", but they also call the feed total-return. The SDK exposes both and defaults to **per
   token = feed value**, consistent with `nav_price`. Do not double-multiply.
-- Only 10 feeds are documented (AAPL, AMZN, GOOGL, META, MSFT, MSTR, NVDA, SNDK, SPCX, TSLA). For other
-  tickers, the API `nav_price` is often present but not always (e.g. ORCLc, MUc, PMc had none).
+- Only 10 feeds are documented (AAPL, AMZN, GOOGL, META, MSFT, MSTR, NVDA, SNDK, SPCX, TSLA). The
+  undocumented `GET /v1/tokenized-stocks/nav-feeds` lists **14** on 2026-12-10 (`{ contract_address,
+  nav_feed_address }`, adding ANT, COIN, CRCL and INTC). The SDK loads it with `loadNavFeeds()`. For other
+  tickers, the API `nav_price` is often missing (e.g. ORCLc, MUc, PMc had none).
+
+## Market prices (Aerodrome Slipstream)
+
+Verified onchain on 2026-12-10.
+
+- The stock/USDC pools live on the Slipstream factory **`0x9CB220581b91b0C83223012FE69688b92aD07a76`**,
+  not the older `0x5e7B…809A` / `0xaDe6…716a` factories (those only hold empty pools).
+- Every Mag7 stock has a USDC pool with tick spacing 10, USDC as `token0`, about $90k–$500k of USDC
+  depth, and 5,401 observation slots, so TWAPs are available. Feedless stocks such as ORCLc and MUc
+  also have pools.
+- Pool TWAPs (30 min) tracked the NAV feeds within 0.3% for all seven Mag7 stocks during market hours.
+- Slipstream keeps the Uniswap v3 `swap` / `observe` interface and the `uniswapV3SwapCallback` name.
+- Exact-output swaps through the pools work against the B20 precompiles on mainnet state:
+  `test/ZapFork.t.sol` buys all seven components and mints the live bMAG7.
 
 ## Protocol contracts (`GET /v1/tokenized-stocks/chains`)
 

@@ -1,7 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import { isAddress, type Address } from "viem";
-import type { DataSource } from "./data.js";
+import { NotFoundError, type DataSource } from "./data.js";
 
 export interface RouteOptions {
   data: DataSource;
@@ -39,6 +39,18 @@ export async function registerRoutes(app: FastifyInstance, { data, corsOrigin = 
     reply.header("cache-control", cache(300));
     const stocks = await data.stocks();
     return { count: stocks.length, stocks };
+  });
+
+  app.get<{ Params: { id: string } }>("/v1/stocks/:id/price", async (req, reply) => {
+    const { id } = req.params;
+    if (!/^(0x[0-9a-fA-F]{40}|[A-Za-z0-9.]{1,12})$/.test(id)) return reply.code(400).send({ error: "invalid id" });
+    try {
+      reply.header("cache-control", cache(30));
+      return await data.price(id);
+    } catch (e) {
+      if (e instanceof NotFoundError) return reply.code(404).send({ error: e.message });
+      throw e;
+    }
   });
 
   app.get("/v1/baskets/preview/mag7", async (_req, reply) => {

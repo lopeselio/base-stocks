@@ -80,7 +80,10 @@ export default async function Home() {
             <thead className="text-left text-xs text-muted">
               <tr className="border-b border-line">
                 <th className="px-5 py-3 font-medium">Stock</th>
-                <th className="px-5 py-3 text-right font-medium">Price</th>
+                <th className="px-5 py-3 text-right font-medium">NAV</th>
+                <th className="px-5 py-3 text-right font-medium" title="Aerodrome USDC pool, 30-min TWAP. Trades 24/7.">
+                  Market (24/7)
+                </th>
                 <th className="px-5 py-3 text-right font-medium">Shares per token</th>
                 <th className="px-5 py-3 text-right font-medium">Feed updated</th>
               </tr>
@@ -94,6 +97,21 @@ export default async function Home() {
                     </a>
                   </td>
                   <td className="num px-5 py-3 text-right">{usd(r.price)}</td>
+                  <td className="num px-5 py-3 text-right">
+                    {r.marketPrice === undefined ? (
+                      <span className="text-muted">–</span>
+                    ) : (
+                      <>
+                        {usd(r.marketPrice)}
+                        {r.premiumBps !== undefined && (
+                          <span className={`ml-1 text-xs ${Math.abs(r.premiumBps) >= 100 ? "text-warn" : "text-muted"}`}>
+                            {r.premiumBps >= 0 ? "+" : ""}
+                            {(r.premiumBps / 100).toFixed(2)}%
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </td>
                   <td className="num px-5 py-3 text-right">
                     {num(r.multiplier, 6)}
                     {r.pendingAt && <span className="ml-2 text-xs text-warn">change scheduled</span>}

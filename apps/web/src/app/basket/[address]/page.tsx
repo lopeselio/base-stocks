@@ -4,13 +4,21 @@ import { api } from "@/lib/api";
 import { isTradingRestricted } from "@/lib/geo";
 import { basescan, num, short, usd } from "@/lib/format";
 import { TradePanel } from "@/components/TradePanel";
+import { ZapPanel } from "@/components/ZapPanel";
+import { BASE_STOCKS_DEPLOYMENTS } from "@base-stocks/sdk";
+
+/** BasketZap (buy/sell baskets with USDC). Override with NEXT_PUBLIC_BASKET_ZAP, e.g. on a local fork. */
+const ZAP = (process.env.NEXT_PUBLIC_BASKET_ZAP || BASE_STOCKS_DEPLOYMENTS.basketZap) as Address;
 
 export const revalidate = 30;
 
 export default async function BasketPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
   if (!isAddress(address)) notFound();
-  const [basket, restricted] = await Promise.all([api.basket(address as Address).catch(() => null), isTradingRestricted()]);
+  const [basket, restricted] = await Promise.all([
+    api.basket(address as Address).catch(() => null),
+    isTradingRestricted(),
+  ]);
   if (!basket) notFound();
 
   const nav = basket.navPerUnit;
@@ -29,13 +37,23 @@ export default async function BasketPage({ params }: { params: Promise<{ address
           </h1>
           <div className="mt-4 flex flex-wrap gap-8">
             <Stat label="NAV per unit" value={usd(nav)} />
+            {basket.market && (
+              <Stat
+                label="Market value per unit"
+                value={`${usd(basket.market.navPerUnit)}${
+                  basket.market.premiumBps === undefined
+                    ? ""
+                    : ` (${basket.market.premiumBps >= 0 ? "+" : ""}${(basket.market.premiumBps / 100).toFixed(2)}%)`
+                }`}
+              />
+            )}
             <Stat label="Units outstanding" value={num(Number(basket.totalSupply) / 1e18, 4)} />
             <Stat label="Basket value" value={usd((nav * Number(basket.totalSupply)) / 1e18)} />
           </div>
           {!basket.navFresh && (
             <p className="mt-3 text-sm text-warn">
-              One or more price feeds are stale (markets closed?). NAV is indicative only, but mint and redeem still
-              work because they never use prices.
+              One or more price feeds are stale (markets closed?). NAV is Friday&apos;s close; the market value above
+              comes from 24/7 Aerodrome pools. Mint and redeem still work because they never use prices.
             </p>
           )}
         </div>
@@ -70,16 +88,27 @@ export default async function BasketPage({ params }: { params: Promise<{ address
         </p>
       </div>
 
-      <TradePanel
-        basket={basket.address}
-        symbol={basket.symbol}
-        restricted={restricted}
-        components={basket.components.map((c) => ({
-          token: c.token,
-          symbol: c.symbol,
-          unitAmount: c.unitAmount,
-        }))}
-      />
+      <div className="space-y-4">
+        {ZAP && !restricted && basket.components.every((c) => c.pool) && (
+          <ZapPanel
+            zap={ZAP}
+            basket={basket.address}
+            symbol={basket.symbol}
+            navPerUnit={nav}
+            pools={basket.components.map((c) => c.pool!)}
+          />
+        )}
+        <TradePanel
+          basket={basket.address}
+          symbol={basket.symbol}
+          restricted={restricted}
+          components={basket.components.map((c) => ({
+            token: c.token,
+            symbol: c.symbol,
+            unitAmount: c.unitAmount,
+          }))}
+        />
+      </div>
     </div>
   );
 }

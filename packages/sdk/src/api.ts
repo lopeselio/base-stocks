@@ -153,6 +153,12 @@ export class StocksApi {
     }));
   }
 
+  /** Every stock that has a Chainlink NAV feed, as `{ token, feed }` (GET /nav-feeds). */
+  async listNavFeeds(): Promise<{ token: Address; feed: Address }[]> {
+    const r = await this.get<{ nav_feeds?: { contract_address: Address; nav_feed_address: Address }[] }>("/nav-feeds");
+    return (r.nav_feeds ?? []).map((f) => ({ token: f.contract_address, feed: f.nav_feed_address }));
+  }
+
   /** Total supply in token units (already normalized; do not divide again). */
   async getTotalSupply(contractAddress: Address): Promise<number> {
     return Number(await this.get<number | string>(`/total-supply/${contractAddress}`));
