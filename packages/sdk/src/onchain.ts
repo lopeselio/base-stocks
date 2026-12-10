@@ -1,6 +1,7 @@
 import type { Address, PublicClient } from "viem";
 import { b20Abi } from "./abi/b20.js";
 import { aggregatorV3Abi } from "./abi/chainlink.js";
+import { StocksApi } from "./api.js";
 import { KNOWN_STOCKS } from "./constants.js";
 import { type PriceBasis, toShares, valueUsd } from "./math.js";
 
@@ -77,9 +78,25 @@ export async function readFeedPrice(
   };
 }
 
+/** Feeds loaded from the API by `loadNavFeeds`, keyed by lowercase token address. */
+const loadedFeeds = new Map<string, Address>();
+
+/**
+ * Fetch the current list of NAV feeds from the Coinbase API and make `feedFor` and `readPortfolio`
+ * use it. Coinbase adds feeds over time; KNOWN_STOCKS is only the built-in fallback.
+ */
+export async function loadNavFeeds(api: Pick<StocksApi, "listNavFeeds"> = new StocksApi()): Promise<Map<Address, Address>> {
+  const feeds = await api.listNavFeeds();
+  for (const f of feeds) loadedFeeds.set(f.token.toLowerCase(), f.feed);
+  return new Map(feeds.map((f) => [f.token, f.feed]));
+}
+
+/** Chainlink NAV feed for a token address or symbol: loaded feeds first, then KNOWN_STOCKS. */
 export function feedFor(tokenOrSymbol: string): Address | undefined {
   const k = tokenOrSymbol.toLowerCase();
-  return KNOWN_STOCKS.find((s) => s.token.toLowerCase() === k || s.symbol.toLowerCase() === k)?.feed;
+  return (
+    loadedFeeds.get(k) ?? KNOWN_STOCKS.find((s) => s.token.toLowerCase() === k || s.symbol.toLowerCase() === k)?.feed
+  );
 }
 
 export interface Position {
@@ -96,14 +113,16 @@ export interface Position {
 
 /**
  * Read an account's positions across tokens in one multicall round-trip (plus one for feeds).
- * Defaults to every stock in KNOWN_STOCKS.
+ * Defaults to every stock with a known feed (KNOWN_STOCKS plus any loaded with `loadNavFeeds`).
  */
 export async function readPortfolio(
   client: StocksClient,
   account: Address,
   opts: { tokens?: Address[]; basis?: PriceBasis; includeZero?: boolean; maxAgeSeconds?: number } = {},
 ): Promise<Position[]> {
-  const tokens = opts.tokens ?? KNOWN_STOCKS.map((s) => s.token);
+  const tokens =
+    opts.tokens ??
+    [...new Set([...KNOWN_STOCKS.map((s) => s.token.toLowerCase()), ...loadedFeeds.keys()])].map((t) => t as Address);
   const res = await client.multicall({
     allowFailure: true,
     contracts: tokens.flatMap((t) => [

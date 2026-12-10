@@ -31,3 +31,35 @@ describe.skipIf(!process.env.LIVE)("live: Base mainnet", () => {
     expect(pos.length).toBe(KNOWN_STOCKS.length);
   });
 });
+
+describe.skipIf(!process.env.LIVE)("live: Aerodrome pools and NAV feeds", () => {
+  it("NVDAc pool TWAP is within 5% of its NAV feed", async () => {
+    const { readPoolPrice, KNOWN_STOCKS: S } = await import("../src/index.js");
+    const nvda = S.find((s) => s.symbol === "NVDAc")!;
+    const [pool, feed] = await Promise.all([readPoolPrice(client, nvda.pool!, nvda.token), readFeedPrice(client, nvda.feed)]);
+    expect(pool.liquidity).toBeGreaterThan(0n);
+    const nav = Number(feed.answer) / 1e8;
+    expect(Math.abs(pool.twapUsd! - nav) / nav).toBeLessThan(0.05);
+  });
+
+  it("finds the deepest pool through the factory", async () => {
+    const { findUsdcPool } = await import("../src/index.js");
+    const nvda = KNOWN_STOCKS.find((s) => s.symbol === "NVDAc")!;
+    expect((await findUsdcPool(client, nvda.token))?.toLowerCase()).toBe(nvda.pool!.toLowerCase());
+  });
+
+  it("values bMAG7 at market next to its feed NAV", async () => {
+    const { readBasket, readBasketMarket, BASE_STOCKS_DEPLOYMENTS } = await import("../src/index.js");
+    const b = await readBasket(client, BASE_STOCKS_DEPLOYMENTS.bMAG7);
+    const m = await readBasketMarket(client, b);
+    expect(m.marketNavPerUnit).toBeGreaterThan(50);
+    expect(Math.abs(m.premiumBps!)).toBeLessThan(500);
+  });
+
+  it("loads NAV feeds from the API, including the built-in ones", async () => {
+    const { loadNavFeeds, feedFor } = await import("../src/index.js");
+    const feeds = await loadNavFeeds();
+    expect(feeds.size).toBeGreaterThanOrEqual(KNOWN_STOCKS.length);
+    for (const s of KNOWN_STOCKS) expect(feedFor(s.token)?.toLowerCase()).toBe(s.feed.toLowerCase());
+  });
+});
