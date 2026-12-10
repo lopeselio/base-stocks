@@ -1,6 +1,7 @@
 // Entrypoint for Node and for Vercel's Fastify preset (which requires this file to import fastify).
 import Fastify from "fastify";
 import type { Address } from "viem";
+import { BASE_STOCKS_DEPLOYMENTS } from "@base-stocks/sdk";
 import { registerRoutes } from "./routes.js";
 import { liveDataSource } from "./data.js";
 
@@ -10,7 +11,8 @@ await registerRoutes(app, {
   corsOrigin: process.env.CORS_ORIGIN?.split(",") ?? true,
   data: liveDataSource({
     rpcUrl: process.env.BASE_RPC_URL,
-    factory: (process.env.BASKET_FACTORY || undefined) as Address | undefined,
+    // Defaults to the mainnet factory so baskets created from the app are listed. Set to a fork's factory locally.
+    factory: (process.env.BASKET_FACTORY || BASE_STOCKS_DEPLOYMENTS.basketFactory) as Address,
   }),
 });
 
