@@ -4,13 +4,14 @@ import { z } from "zod";
 import {
   KNOWN_STOCKS,
   StocksApi,
-  feedFor,
   listBaskets,
   previewBasketMint,
   readBasket,
+  readBasketMarket,
   readFeedPrice,
   readPortfolio,
   readStock,
+  readStockPrice,
   type StocksClient,
 } from "@base-stocks/sdk";
 
@@ -58,7 +59,7 @@ export function createServer(deps: ServerDeps): McpServer {
     {
       title: "List tokenized stocks",
       description:
-        "Search the ~300 Coinbase tokenized stocks on Base by ticker or company name. Returns symbol, name, token address, NAV price (USD) and shares-per-token multiplier.",
+        "Search the ~490 Coinbase tokenized stocks on Base by ticker or company name. Returns symbol, name, token address, NAV price (USD) and shares-per-token multiplier.",
       inputSchema: { query: z.string().optional(), limit: z.number().int().min(1).max(500).default(25) },
       annotations: READ_ONLY,
     },
@@ -84,7 +85,7 @@ export function createServer(deps: ServerDeps): McpServer {
     {
       title: "Get one stock",
       description:
-        "Onchain state for a tokenized stock by symbol (e.g. NVDAc) or address: multiplier, any scheduled multiplier change, supply, and the live Chainlink price with staleness when a feed exists.",
+        "Onchain state for a tokenized stock by symbol (e.g. NVDAc) or address: multiplier, any scheduled multiplier change, supply, the Chainlink price with staleness when a feed exists, and the 24/7 Aerodrome pool price (30-min TWAP). `best` picks a fresh feed, else the pool, so it works on weekends and for stocks without a feed.",
       inputSchema: { symbol: z.string().describe("Ticker with the c suffix, e.g. TSLAc, or a 0x address") },
       annotations: READ_ONLY,
     },
@@ -94,9 +95,11 @@ export function createServer(deps: ServerDeps): McpServer {
         (s) => s.symbol.toLowerCase() === k || s.contractAddress.toLowerCase() === k,
       );
       if (!listing) return fail(`Unknown stock "${symbol}". Use list_stocks to search.`);
-      const state = await readStock(deps.client, listing.contractAddress);
-      const feed = feedFor(listing.contractAddress);
-      const price = feed ? await readFeedPrice(deps.client, feed) : undefined;
+      const [state, quote] = await Promise.all([
+        readStock(deps.client, listing.contractAddress),
+        readStockPrice(deps.client, listing.contractAddress),
+      ]);
+      const price = quote.feed;
       return json({
         symbol: state.symbol,
         name: listing.name,
@@ -107,6 +110,11 @@ export function createServer(deps: ServerDeps): McpServer {
           ? { multiplier: Number(state.pending.multiplier) / 1e18, effectiveAt: state.pending.effectiveAt.toISOString() }
           : null,
         totalSupplyTokens: Number(state.totalSupply) / 10 ** state.decimals,
+        best: { usd: quote.usd ?? null, source: quote.source },
+        market:
+          quote.pool && quote.pool.liquidity > 0n
+            ? { usd: quote.pool.twapUsd ?? null, spotUsd: quote.pool.spotUsd, pool: quote.pool.pool, twapSeconds: quote.pool.twapSeconds }
+            : null,
         price: price
           ? {
               usd: Number(price.answer) / 1e8,
@@ -177,13 +185,14 @@ export function createServer(deps: ServerDeps): McpServer {
     {
       title: "Get a StockBasket",
       description:
-        "Composition, NAV per unit, feed freshness and supply of a StockBasket (an onchain index of tokenized stocks).",
+        "Composition, NAV per unit, feed freshness and supply of a StockBasket (an onchain index of tokenized stocks), plus its market value per unit from 24/7 Aerodrome pools and the premium/discount to NAV.",
       inputSchema: { address },
       annotations: READ_ONLY,
     },
     async ({ address: basket }) => {
       try {
         const b = await readBasket(deps.client, basket);
+        const m = await readBasketMarket(deps.client, b).catch(() => undefined);
         return json({
           address: b.address,
           name: b.name,
@@ -191,6 +200,8 @@ export function createServer(deps: ServerDeps): McpServer {
           unitsOutstanding: Number(b.totalSupply) / 1e18,
           navPerUnitUsd: Number(b.navPerUnit) / 1e18,
           navFresh: b.navFresh,
+          marketPerUnitUsd: m?.marketNavPerUnit ?? null,
+          premiumBps: m?.premiumBps ?? null,
           components: b.components.map((c) => ({
             symbol: c.symbol,
             token: c.token,
