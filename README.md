@@ -5,7 +5,9 @@ Built in public for [Base Stocks Maxxing](https://www.base.org/stocksmaxxing) (N
 
 **Live:** app https://base-stocks-web.vercel.app · API https://base-stocks-api.vercel.app/v1/board ·
 bMAG7 on Base [`0xaBf06F7e…D0BF`](https://basescan.org/address/0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF) ·
-BasketZap [`0xE0Ac3EAc…98a1`](https://basescan.org/address/0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1)
+BasketZap [`0xE0Ac3EAc…98a1`](https://basescan.org/address/0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1) ·
+BasketOracle [`0x896eAb04…21E4`](https://basescan.org/address/0x896eAb049D3Fba66bf0d4651A42dFe8A779C21E4) ·
+[Morpho bMAG7/USDC market](https://app.morpho.org/base/market/0x67df8168c3e814dccb91efa9f89ce3c0351b810d8625b06d09e1ace24c2f45ae)
 ([all deployments](docs/deployments.md))
 
 There are 488 tokenized US equities on Base (2026-12-10), and only 14 of them have a Chainlink price feed. Every team
