@@ -3,9 +3,15 @@ import { base } from "viem/chains";
 import {
   KNOWN_STOCKS,
   StocksApi,
+  feedFor,
+  findUsdcPool,
   listBaskets,
+  loadNavFeeds,
+  poolFor,
   readBasket,
+  readBasketMarket,
   readFeedPrice,
+  readPoolPrice,
   readStock,
 } from "@base-stocks/sdk";
 import { cached, cachedBy } from "./cache.js";
@@ -19,6 +25,11 @@ export interface BoardRow {
   stale: boolean;
   multiplier: number;
   pendingAt?: number;
+  /** Aerodrome USDC pool TWAP (30 min). Keeps moving when the feed is frozen off-hours. */
+  marketPrice?: number;
+  /** (market - feed) / feed, in basis points. */
+  premiumBps?: number;
+  pool?: Address;
 }
 
 export interface ListingRow {
@@ -39,7 +50,27 @@ export interface BasketJson {
   navPerUnit: number;
   navFresh: boolean;
   maxPriceAge: number;
-  components: { token: Address; symbol: string; unitAmount: string; sharesPerUnit: string; feed: Address }[];
+  components: {
+    token: Address;
+    symbol: string;
+    unitAmount: string;
+    sharesPerUnit: string;
+    feed: Address;
+    pool?: Address;
+    marketPrice?: number;
+  }[];
+  /** Basket valued at Aerodrome pool TWAPs; present when every component has a pool. */
+  market?: { navPerUnit: number; premiumBps?: number };
+}
+
+/** Best available price for one stock: a fresh NAV feed, else the pool TWAP, else a stale feed. */
+export interface PriceJson {
+  token: Address;
+  symbol: string;
+  price?: number;
+  source: "feed" | "pool" | "stale-feed" | "none";
+  feed?: { address: Address; price: number; updatedAt: number; stale: boolean };
+  market?: { pool: Address; spot: number; twap?: number; twapSeconds: number; liquidity: string };
 }
 
 export interface Mag7Preview {
@@ -54,6 +85,21 @@ export interface DataSource {
   mag7(): Promise<Mag7Preview>;
   baskets(): Promise<BasketJson[]>;
   basket(address: Address): Promise<BasketJson>;
+  /** `id` is a token address or symbol (e.g. "ORCLc"). Rejects with NotFound for unknown stocks. */
+  price(id: string): Promise<PriceJson>;
+}
+
+export class NotFoundError extends Error {}
+
+const bps = (market: number | undefined, nav: number) =>
+  market === undefined || nav <= 0 ? undefined : Math.round(((market - nav) / nav) * 10_000);
+
+/** Fresh feed beats pool; pool beats a frozen feed. */
+export function bestPrice(p: Pick<PriceJson, "feed" | "market">): Pick<PriceJson, "price" | "source"> {
+  if (p.feed && !p.feed.stale) return { price: p.feed.price, source: "feed" };
+  if (p.market?.twap !== undefined && BigInt(p.market.liquidity) > 0n) return { price: p.market.twap, source: "pool" };
+  if (p.feed) return { price: p.feed.price, source: "stale-feed" };
+  return { source: "none" };
 }
 
 export const MAG7 = ["AAPLc", "AMZNc", "GOOGLc", "METAc", "MSFTc", "NVDAc", "TSLAc"] as const;
@@ -80,22 +126,44 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
   const client = createPublicClient({ chain: base, transport: http(opts.rpcUrl), batch: { multicall: true } });
   const api = new StocksApi();
 
-  const board = cached(30_000, async (): Promise<BoardRow[]> =>
-    Promise.all(
-      KNOWN_STOCKS.map(async (s) => {
-        const [state, price] = await Promise.all([readStock(client, s.token), readFeedPrice(client, s.feed)]);
+  /** Every stock with a NAV feed, from the API (falls back to the built-in list). */
+  const feeds = cached(60 * 60_000, async (): Promise<{ token: Address; feed: Address }[]> => {
+    try {
+      return [...(await loadNavFeeds(api))].map(([token, feed]) => ({ token, feed }));
+    } catch {
+      return KNOWN_STOCKS.map((s) => ({ token: s.token, feed: s.feed }));
+    }
+  });
+
+  const poolOf = cachedBy(60 * 60_000, async (token: Address) => poolFor(token) ?? (await findUsdcPool(client, token)) ?? null);
+
+  const board = cached(30_000, async (): Promise<BoardRow[]> => {
+    const rows = await Promise.all(
+      (await feeds()).map(async (f) => {
+        const [state, price, pool] = await Promise.all([
+          readStock(client, f.token),
+          readFeedPrice(client, f.feed),
+          poolOf(f.token).catch(() => null),
+        ]);
+        const market = pool ? await readPoolPrice(client, pool, f.token).catch(() => undefined) : undefined;
+        const nav = Number(price.answer) / 1e8;
+        const marketPrice = market && market.liquidity > 0n ? market.twapUsd : undefined;
         return {
-          symbol: s.symbol,
-          token: s.token,
-          price: Number(price.answer) / 1e8,
+          symbol: state.symbol,
+          token: f.token,
+          price: nav,
           updatedAt: price.updatedAt.getTime(),
           stale: price.stale,
           multiplier: Number(state.multiplier) / 1e18,
           pendingAt: state.pending?.effectiveAt.getTime(),
+          marketPrice,
+          premiumBps: bps(marketPrice, nav),
+          pool: pool ?? undefined,
         };
       }),
-    ),
-  );
+    );
+    return rows.sort((a, b) => a.symbol.localeCompare(b.symbol));
+  });
 
   const stocks = cached(5 * 60_000, async (): Promise<ListingRow[]> => {
     const all = await api.listStocks();
@@ -114,6 +182,7 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
 
   const basket = cachedBy(15_000, async (address: Address): Promise<BasketJson> => {
     const b = await readBasket(client, address);
+    const m = await readBasketMarket(client, b).catch(() => undefined);
     return {
       address: b.address,
       name: b.name,
@@ -122,14 +191,58 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
       navPerUnit: Number(b.navPerUnit) / 1e18,
       navFresh: b.navFresh,
       maxPriceAge: Number(b.maxPriceAge),
-      components: b.components.map((c) => ({
+      components: b.components.map((c, i) => ({
         token: c.token,
         symbol: c.symbol,
         unitAmount: c.unitAmount.toString(),
         sharesPerUnit: c.sharesPerUnit.toString(),
         feed: c.feed,
+        pool: m?.components[i]?.pool,
+        marketPrice: m?.components[i]?.twapUsd,
       })),
+      market:
+        m?.marketNavPerUnit !== undefined ? { navPerUnit: m.marketNavPerUnit, premiumBps: m.premiumBps } : undefined,
     };
+  });
+
+  const price = cachedBy(30_000, async (id: string): Promise<PriceJson> => {
+    let token: Address | undefined;
+    if (/^0x[0-9a-fA-F]{40}$/.test(id)) token = id as Address;
+    else {
+      const k = id.toLowerCase();
+      token = (await stocks()).find((s) => s.symbol.toLowerCase() === k || s.symbol.toLowerCase() === `${k}c`)
+        ?.contractAddress;
+    }
+    if (!token) throw new NotFoundError(`unknown stock ${id}`);
+
+    await feeds(); // populates feedFor with the API's feed list
+    const feedAddr = feedFor(token);
+    const [state, feed, pool] = await Promise.all([
+      readStock(client, token).catch(() => undefined),
+      feedAddr ? readFeedPrice(client, feedAddr).catch(() => undefined) : undefined,
+      poolOf(token).catch(() => null),
+    ]);
+    if (!state) throw new NotFoundError(`${id} is not a B20 stock`);
+    const market = pool ? await readPoolPrice(client, pool, token).catch(() => undefined) : undefined;
+
+    const out: Omit<PriceJson, "price" | "source"> = {
+      token,
+      symbol: state.symbol,
+      feed: feed && {
+        address: feed.feed,
+        price: Number(feed.answer) / 1e8,
+        updatedAt: feed.updatedAt.getTime(),
+        stale: feed.stale,
+      },
+      market: market && {
+        pool: market.pool,
+        spot: market.spotUsd,
+        twap: market.twapUsd,
+        twapSeconds: market.twapSeconds,
+        liquidity: market.liquidity.toString(),
+      },
+    };
+    return { ...out, ...bestPrice(out) };
   });
 
   const baskets = cached(15_000, async () => {
@@ -143,6 +256,7 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     stocks,
     baskets,
     basket,
+    price,
     mag7: async () => mag7FromBoard(await board()),
   };
 }

@@ -45,6 +45,13 @@ library B20ForkUtils {
         else if (amount < cur) m.__burn(to, cur - amount);
     }
 
+    /// @notice Copy `holder`'s live balance of `token` onto the etched mock. Use it for AMM pools so
+    ///         swaps against real liquidity work on a fork.
+    function dealLive(address token, address holder) internal returns (uint256 amount) {
+        amount = abi.decode(_liveCall(token, abi.encodeWithSignature("balanceOf(address)", holder)), (uint256));
+        deal(token, holder, amount);
+    }
+
     /// @dev eth_call against the forked RPC at the fork block, bypassing the local EVM.
     function _liveCall(address to, bytes memory data) private returns (bytes memory) {
         string memory params =
