@@ -53,3 +53,29 @@ describe("choosePrice", () => {
     expect(choosePrice(undefined, pool(0n))).toEqual({ source: "none" });
   });
 });
+
+describe("guardPrice", () => {
+  const now = 1_800_000_000;
+  const feed = (usd: number, ageSeconds: number) =>
+    ({ feed: "0xf", answer: BigInt(Math.round(usd * 1e8)), updatedAt: new Date((now - ageSeconds) * 1000), ageSeconds, stale: false }) as const;
+  const pool = (twapUsd: number, liquidity = 10n) =>
+    ({ pool: "0xp", token: "0xt", spotUsd: twapUsd, twapUsd, twapSeconds: 1800, liquidity }) as const;
+
+  it("uses a fresh feed", async () => {
+    const { guardPrice } = await import("../src/index.js");
+    expect(guardPrice(feed(195, 60), pool(200), {}, now)).toEqual({ usd: 195, source: "feed" });
+  });
+
+  it("uses the pool on weekends inside the band and throws outside it", async () => {
+    const { guardPrice, UnsafePriceError } = await import("../src/index.js");
+    expect(guardPrice(feed(195, 2 * 86400), pool(200), {}, now)).toEqual({ usd: 200, source: "pool" });
+    expect(() => guardPrice(feed(150, 2 * 86400), pool(200), {}, now)).toThrow(UnsafePriceError);
+  });
+
+  it("refuses thin pools and pool-only prices unless allowed", async () => {
+    const { guardPrice } = await import("../src/index.js");
+    expect(() => guardPrice(feed(195, 2 * 86400), pool(200, 0n), {}, now)).toThrow(/no liquid pool/);
+    expect(() => guardPrice(undefined, pool(200), {}, now)).toThrow(/allowPoolOnly/);
+    expect(guardPrice(undefined, pool(200), { allowPoolOnly: true }, now).source).toBe("pool");
+  });
+});

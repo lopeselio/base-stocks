@@ -261,3 +261,59 @@ export async function readStockPrice(
     : undefined;
   return { token, feed, pool, ...choosePrice(feed, pool) };
 }
+
+// ------------------------------------------------------------------ weekend guard (mirrors GuardedPriceLib)
+
+export interface GuardParams {
+  /** Feed older than this counts as frozen. Default 26h (24h heartbeat + slack). */
+  maxFeedAgeSeconds?: number;
+  /** Max |pool - last feed| / last feed, in bps, while the feed is frozen. Default 1000 (10%). */
+  maxDeviationBps?: number;
+  /** Minimum in-range liquidity to trust a pool. Default 1. */
+  minLiquidity?: bigint;
+  /** Accept a pool price for stocks with no feed at all (no band check possible). Default false. */
+  allowPoolOnly?: boolean;
+}
+
+export class UnsafePriceError extends Error {
+  constructor(
+    message: string,
+    readonly reason: "no-safe-price" | "out-of-band",
+  ) {
+    super(message);
+    this.name = "UnsafePriceError";
+  }
+}
+
+/**
+ * The same decision GuardedPriceLib makes onchain: a fresh feed; else the pool TWAP if it is liquid and
+ * within `maxDeviationBps` of the last feed value; else throw. Use it wherever money moves on the
+ * answer (lending, liquidations, settlement). `choosePrice` is for display.
+ */
+export function guardPrice(
+  feed: FeedPrice | undefined,
+  pool: PoolPrice | undefined,
+  opts: GuardParams = {},
+  now = Math.floor(Date.now() / 1000),
+): { usd: number; source: "feed" | "pool" } {
+  const maxAge = opts.maxFeedAgeSeconds ?? 26 * 60 * 60;
+  const band = (opts.maxDeviationBps ?? 1000) / 10_000;
+  const feedUsd = feed ? Number(feed.answer) / 1e8 : undefined;
+  if (feed && feedUsd! > 0 && now - Math.floor(feed.updatedAt.getTime() / 1000) <= maxAge) {
+    return { usd: feedUsd!, source: "feed" };
+  }
+  const poolOk =
+    pool?.twapUsd !== undefined && pool.liquidity > 0n && pool.liquidity >= (opts.minLiquidity ?? 1n);
+  if (!poolOk) throw new UnsafePriceError("no fresh feed and no liquid pool", "no-safe-price");
+  if (feedUsd !== undefined && feedUsd > 0) {
+    if (Math.abs(pool!.twapUsd! - feedUsd) > feedUsd * band) {
+      throw new UnsafePriceError(
+        `pool ${pool!.twapUsd!.toFixed(4)} is more than ${band * 100}% from the last NAV ${feedUsd.toFixed(4)}`,
+        "out-of-band",
+      );
+    }
+  } else if (!opts.allowPoolOnly) {
+    throw new UnsafePriceError("no feed; pass allowPoolOnly to accept a pool-only price", "no-safe-price");
+  }
+  return { usd: pool!.twapUsd!, source: "pool" };
+}
