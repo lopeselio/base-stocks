@@ -25,6 +25,8 @@ export interface BoardRow {
   stale: boolean;
   multiplier: number;
   pendingAt?: number;
+  /** Chainlink NAV feed. */
+  feed: Address;
   /** Aerodrome USDC pool TWAP (30 min). Keeps moving when the feed is frozen off-hours. */
   marketPrice?: number;
   /** (market - feed) / feed, in basis points. */
@@ -151,6 +153,7 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
         return {
           symbol: state.symbol,
           token: f.token,
+          feed: f.feed,
           price: nav,
           updatedAt: price.updatedAt.getTime(),
           stale: price.stale,
