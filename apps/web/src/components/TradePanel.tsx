@@ -102,7 +102,8 @@ export function TradePanel({
   else if (shortfall >= 0)
     ((label = mode === "mint" ? `Not enough ${components[shortfall]!.symbol}` : `Not enough ${symbol}`),
       (disabled = true));
-  else if (needApproval >= 0) label = `Approve ${components[needApproval]!.symbol} (${needApproval + 1}/${components.length})`;
+  else if (needApproval >= 0)
+    label = `Approve ${components[needApproval]!.symbol} (${needApproval + 1}/${components.length})`;
   if (busy) label = receipt.isLoading ? "Confirming…" : "Check your wallet…";
 
   if (restricted) {
@@ -110,8 +111,8 @@ export function TradePanel({
       <aside className="h-fit rounded-xl border border-line bg-surface p-5 text-sm">
         <h2 className="font-semibold">Trading unavailable in your region</h2>
         <p className="mt-2 text-muted">
-          Coinbase Tokenized Stocks are not offered to US persons, so minting and redeeming are disabled here. All
-          data on this page stays public.
+          Coinbase Tokenized Stocks are not offered to US persons, so minting and redeeming are disabled here. All data
+          on this page stays public.
         </p>
       </aside>
     );
@@ -164,7 +165,7 @@ export function TradePanel({
       <button
         onClick={act}
         disabled={disabled}
-        className="w-full rounded-lg bg-accent py-2.5 font-medium text-white disabled:opacity-50"
+        className="w-full rounded-lg bg-accent hover:bg-accent-hover py-2.5 font-medium text-white disabled:opacity-50"
       >
         {label}
       </button>

@@ -183,7 +183,7 @@ export function BasketBuilder({ stocks }: { stocks: BuilderStock[] }) {
         <button
           onClick={create}
           disabled={!address || busy || problems.length > 0}
-          className="w-full rounded-lg bg-accent py-2.5 font-medium text-white disabled:opacity-50"
+          className="w-full rounded-lg bg-accent hover:bg-accent-hover py-2.5 font-medium text-white disabled:opacity-50"
         >
           {label}
         </button>
