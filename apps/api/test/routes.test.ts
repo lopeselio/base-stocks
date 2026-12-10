@@ -6,6 +6,7 @@ import { bestPrice, mag7FromBoard, MAG7, NotFoundError, type BoardRow, type Data
 const board: BoardRow[] = MAG7.map((symbol, i) => ({
   symbol,
   token: `0xb2${String(i).padStart(38, "0")}` as `0x${string}`,
+  feed: `0xfe${String(i).padStart(38, "0")}` as `0x${string}`,
   price: 100 * (i + 1),
   updatedAt: 0,
   stale: i === 6,

@@ -29,7 +29,13 @@ export const BASE_STOCKS_DEPLOYMENTS = {
   bMAG7: "0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF",
   /** Buy/sell any StockBasket with USDC via Aerodrome Slipstream. */
   basketZap: "0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1",
+  /** Guarded bMAG7 / USD price (Chainlink AggregatorV3 + Morpho Blue `price()`). */
+  bMAG7Oracle: "0x896eAb049D3Fba66bf0d4651A42dFe8A779C21E4",
 } as const satisfies Record<string, Address>;
+
+/** Morpho Blue on Base and the bMAG7 / USDC market (62.5% LLTV, AdaptiveCurveIRM, BasketOracle). */
+export const MORPHO_BLUE: Address = "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb";
+export const BMAG7_MORPHO_MARKET_ID = "0x67df8168c3e814dccb91efa9f89ce3c0351b810d8625b06d09e1ace24c2f45ae" as const;
 
 export interface KnownStock {
   symbol: string;
