@@ -12,6 +12,10 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "@coinbase/cdp-sdk": "1.38.6",
+      "@x402/svm": "2.1.0"
+    }
   }
 }
