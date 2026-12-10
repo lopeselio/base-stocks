@@ -14,6 +14,7 @@ import {
   USDC,
   basketPools,
   basketZapAbi,
+  guardPrice,
   loadNavFeeds,
   quoteZapMint,
   quoteZapRedeem,
@@ -102,7 +103,7 @@ export class BaseStocksActionProvider extends ActionProvider<WalletProvider> {
       {
         name: "base_stocks_get_price",
         description: `Get the USD price of a Coinbase tokenized stock on Base (~490 stocks, e.g. NVDA, AAPL, ORCL).
-Returns the best source: the Chainlink NAV feed when fresh, otherwise the 30-minute Aerodrome pool TWAP (pools trade 24/7, feeds freeze from Friday close to Sunday evening and exist for only a few stocks). Also returns the premium of the market price over the NAV.`,
+Returns the best source: the Chainlink NAV feed when fresh, otherwise the 30-minute Aerodrome pool TWAP (pools trade 24/7, feeds freeze from Friday close to Sunday evening and exist for only a few stocks). Also returns the premium of the market price over the NAV, and lendingSafe: whether the price is safe to lend or settle against (fresh feed, or a liquid pool within 10% of the last NAV).`,
         schema: PriceSchema,
         invoke: run<typeof PriceSchema>(async ({ stock }) => {
           const token = await this.resolveStock(stock);
@@ -121,6 +122,14 @@ Returns the best source: the Chainlink NAV feed when fresh, otherwise the 30-min
             marketUsd: market,
             premiumPct: nav && market ? +(((market - nav) / nav) * 100).toFixed(3) : undefined,
             pool: p.pool?.pool,
+            // Safe to lend/settle against? Fresh feed, or a liquid pool within 10% of the last NAV.
+            lendingSafe: (() => {
+              try {
+                return { ok: true, ...guardPrice(p.feed, p.pool) };
+              } catch (e) {
+                return { ok: false, reason: (e as Error).message };
+              }
+            })(),
           });
         }),
       },
