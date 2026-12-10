@@ -29,6 +29,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <Link href="/stocks" className="hover:text-ink">
                   All stocks
                 </Link>
+                <Link href="/build" className="hover:text-ink">
+                  Build a basket
+                </Link>
                 <a href="https://github.com/lopeselio/base-stocks" className="hover:text-ink">
                   GitHub
                 </a>

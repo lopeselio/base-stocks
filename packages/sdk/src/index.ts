@@ -9,3 +9,4 @@ export { stockBasketAbi, basketFactoryAbi } from "./abi/basket.js";
 export * from "./market.js";
 export { basketZapAbi } from "./abi/zap.js";
 export { clPoolAbi, clFactoryAbi } from "./abi/aerodrome.js";
+export { basketOracleAbi } from "./abi/oracle.js";
