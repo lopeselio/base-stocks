@@ -6,6 +6,7 @@
 |---|---|
 | BasketFactory | [`0x370EC470Da0294f938c5eA11Ddf3F69Dac575021`](https://basescan.org/address/0x370EC470Da0294f938c5eA11Ddf3F69Dac575021) |
 | bMAG7 (StockBasket, "Base Mag7") | [`0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF`](https://basescan.org/address/0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF) |
+| BasketZap | [`0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1`](https://basescan.org/address/0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1) |
 
 - Deployed 2026-11-05 in block 53550909 with `script/DeployMag7.s.sol`, for 0.0000311 ETH of gas in total.
 - Transactions: [`0x0761ba4d…1273`](https://basescan.org/tx/0x0761ba4dbc8b97b720bd0fec845134cf1a26793d0dea52301d1351e9bff11273) (factory) and
@@ -16,3 +17,14 @@
 
 First mainnet read: `nav()` = **$257.93** per unit with all feeds fresh. That confirms contracts can call the
 native B20 precompiles from Solidity on mainnet.
+
+### BasketZap
+
+- Deployed 2026-12-10 in block 68677188 with `script/DeployZap.s.sol`, for about 0.000011 ETH of gas.
+  Transaction: [`0x4177ddfc…a5fc`](https://basescan.org/tx/0x4177ddfc229bfc68af3487ef4cfc37d071b9c2633c17f050ef40c9ff4f3ea5fc).
+- Constructor: USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, Aerodrome Slipstream factory
+  `0x9CB220581b91b0C83223012FE69688b92aD07a76`. No owner, no admin, no fees, no upgrade path.
+- Verified after deploy: the runtime bytecode matches the compiled contract (immutables masked), and
+  `quoteMint` against the live bMAG7 and live pools returned **$243.56 per bMAG7** ($1.22 for 0.005),
+  `quoteRedeem` $243.42. The quote runs real exact-output swaps, so B20 transfers out of Slipstream
+  pools work on mainnet.
