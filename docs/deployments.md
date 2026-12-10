@@ -28,3 +28,13 @@ native B20 precompiles from Solidity on mainnet.
   `quoteMint` against the live bMAG7 and live pools returned **$243.56 per bMAG7** ($1.22 for 0.005),
   `quoteRedeem` $243.42. The quote runs real exact-output swaps, so B20 transfers out of Slipstream
   pools work on mainnet.
+
+### First mint through BasketZap
+
+- 2026-12-10, block 68681654: **0.005 bMAG7 minted with $1.2176 of USDC**
+  ([`0x950bfeb9…cf0c`](https://basescan.org/tx/0x950bfeb9f2d12a976280b40d3c333686ee4ca71d24b0d1965073f8039a77cf0c)),
+  against a NAV of $1.2163 (+0.11%). 2.43M gas. The first bMAG7 supply.
+- The basket now holds exactly 0.0005 of each of AAPLc, AMZNc, GOOGLc, METAc, MSFTc, NVDAc and TSLAc, and the
+  zap holds no USDC afterwards. This is the first end-to-end run against the real B20 precompiles (fork
+  tests use `B20Mock`): Slipstream pools paying out B20 tokens, and `StockBasket.mint` pulling them in.
+- Done with `scripts/zap-mint.sh`, from a wallet that started with only ETH.
