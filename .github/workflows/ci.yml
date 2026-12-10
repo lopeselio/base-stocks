@@ -40,6 +40,9 @@ jobs:
       - run: pnpm --filter @base-stocks/mcp typecheck
       - run: pnpm --filter @base-stocks/mcp test
       - run: pnpm --filter @base-stocks/mcp build
+      - run: pnpm --filter @base-stocks/agentkit typecheck
+      - run: pnpm --filter @base-stocks/agentkit test
+      - run: pnpm --filter @base-stocks/agentkit build
       - run: pnpm --filter @base-stocks/web typecheck
       - run: pnpm --filter @base-stocks/web build
         env:

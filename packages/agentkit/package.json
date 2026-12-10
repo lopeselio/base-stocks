@@ -1,0 +1,51 @@
+{
+  "name": "@base-stocks/agentkit",
+  "version": "0.0.1",
+  "description": "Coinbase AgentKit action provider for tokenized stocks (B20) and StockBaskets on Base: prices with staleness, portfolios, and buying/selling baskets with USDC",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@coinbase/agentkit": ">=0.10.0",
+    "viem": "^2.0.0",
+    "zod": "^3.23.8"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lopeselio/base-stocks.git",
+    "directory": "packages/agentkit"
+  },
+  "keywords": [
+    "agentkit",
+    "base",
+    "tokenized-stocks",
+    "b20",
+    "coinbase",
+    "agents"
+  ],
+  "devDependencies": {
+    "@base-stocks/sdk": "workspace:^",
+    "@coinbase/agentkit": "0.10.4",
+    "@types/node": "^22",
+    "tsup": "^9.0.0",
+    "typescript": "^5.9",
+    "viem": "^2.57.16",
+    "vitest": "^5.1.0",
+    "zod": "^3.23.8"
+  }
+}
