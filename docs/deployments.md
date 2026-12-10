@@ -7,6 +7,7 @@
 | BasketFactory | [`0x370EC470Da0294f938c5eA11Ddf3F69Dac575021`](https://basescan.org/address/0x370EC470Da0294f938c5eA11Ddf3F69Dac575021) |
 | bMAG7 (StockBasket, "Base Mag7") | [`0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF`](https://basescan.org/address/0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF) |
 | BasketZap | [`0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1`](https://basescan.org/address/0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1) |
+| Morpho Blue market: USDC loans against bMAG7 | id [`0x67df8168…45ae`](https://app.morpho.org/base/market/0x67df8168c3e814dccb91efa9f89ce3c0351b810d8625b06d09e1ace24c2f45ae) |
 | BasketOracle (bMAG7 / USD, guarded) | [`0x896eAb049D3Fba66bf0d4651A42dFe8A779C21E4`](https://basescan.org/address/0x896eAb049D3Fba66bf0d4651A42dFe8A779C21E4) |
 
 - Deployed 2026-11-05 in block 53550909 with `script/DeployMag7.s.sol`, for 0.0000311 ETH of gas in total.
@@ -51,3 +52,14 @@ native B20 precompiles from Solidity on mainnet.
   `navPerUnit()` = **$242.819107436**, equal to `StockBasket.nav()` to the wei, with 0 components priced
   from pools (feeds fresh). `latestRoundData` answered `24281910743` (8 decimals), and Morpho `price()`
   answered `242819107436e18` (USDC raw per bMAG7 raw, 1e36-scaled).
+
+### Morpho Blue market (bMAG7 collateral, USDC loans)
+
+- Created 2026-12-11 in block 68712984 with `script/CreateMorphoMarket.s.sol`, for 0.0000012 ETH of gas.
+  Transaction: [`0xe851189b…f4ac`](https://basescan.org/tx/0xe851189b110272bf0f85dd61ac91656d1b22c750ad4e993eb03298d301aaf4ac).
+- Market id `0x67df8168c3e814dccb91efa9f89ce3c0351b810d8625b06d09e1ace24c2f45ae`.
+- Parameters, read back from `idToMarketParams`: loan token USDC, collateral bMAG7, oracle BasketOracle
+  `0x896eAb04…21E4`, IRM AdaptiveCurveIRM `0x46415998…2687`, LLTV 62.5%.
+- The market is empty: borrowing starts once someone supplies USDC. On a weekend gap larger than 10% in any
+  component, the oracle reverts, which pauses borrowing, collateral withdrawal and liquidations until the
+  feeds update.
