@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/routes.js";
 import { cached } from "../src/cache.js";
-import { mag7FromBoard, MAG7, type BoardRow, type DataSource } from "../src/data.js";
+import { bestPrice, mag7FromBoard, MAG7, NotFoundError, type BoardRow, type DataSource } from "../src/data.js";
 
 const board: BoardRow[] = MAG7.map((symbol, i) => ({
   symbol,
@@ -20,6 +20,10 @@ const fake: DataSource = {
   basket: async (a) => {
     if (a.toLowerCase().endsWith("dead")) throw new Error("not a basket");
     return { address: a, name: "Base Mag7", symbol: "bMAG7" } as never;
+  },
+  price: async (id) => {
+    if (id === "NOPEc") throw new NotFoundError("unknown stock NOPEc");
+    return { token: "0xb2", symbol: id, price: 123, source: "pool" } as never;
   },
 };
 
@@ -67,5 +71,31 @@ describe("cached", () => {
     expect(load).toHaveBeenCalledTimes(1);
     expect(await get()).toBe(1); // ttl 0 -> reload fails -> stale value
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("serves a stock price and 404s unknown stocks", async () => {
+    const app = await buildApp({ data: fake });
+    const ok = await app.inject("/v1/stocks/ORCLc/price");
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ price: 123, source: "pool" });
+    expect((await app.inject("/v1/stocks/NOPEc/price")).statusCode).toBe(404);
+    expect((await app.inject("/v1/stocks/bad!id/price")).statusCode).toBe(400);
+  });
+});
+
+describe("bestPrice", () => {
+  const feed = (stale: boolean) => ({ address: "0xf" as const, price: 100, updatedAt: 0, stale });
+  const market = (liquidity: string) => ({ pool: "0xp" as const, spot: 99, twap: 101, twapSeconds: 1800, liquidity });
+
+  it("prefers a fresh feed", () => {
+    expect(bestPrice({ feed: feed(false), market: market("1") })).toEqual({ price: 100, source: "feed" });
+  });
+  it("uses the pool TWAP when the feed is frozen or missing", () => {
+    expect(bestPrice({ feed: feed(true), market: market("1") })).toEqual({ price: 101, source: "pool" });
+    expect(bestPrice({ market: market("1") })).toEqual({ price: 101, source: "pool" });
+  });
+  it("ignores pools with no in-range liquidity", () => {
+    expect(bestPrice({ feed: feed(true), market: market("0") })).toEqual({ price: 100, source: "stale-feed" });
+    expect(bestPrice({ market: market("0") })).toEqual({ source: "none" });
   });
 });
