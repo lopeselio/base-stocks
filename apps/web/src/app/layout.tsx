@@ -34,13 +34,16 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 base-stocks
               </Link>
               <nav className="flex items-center gap-5 text-sm text-muted">
-                <Link href="/stocks" className="hover:text-ink">
+                <Link href="/markets" className="hidden hover:text-ink sm:inline">
+                  Markets
+                </Link>
+                <Link href="/stocks" className="hidden hover:text-ink sm:inline">
                   All stocks
                 </Link>
-                <Link href="/build" className="hover:text-ink">
+                <Link href="/build" className="hidden hover:text-ink sm:inline">
                   Build a basket
                 </Link>
-                <a href="https://github.com/lopeselio/base-stocks" className="hover:text-ink">
+                <a href="https://github.com/lopeselio/base-stocks" className="hidden hover:text-ink md:inline">
                   GitHub
                 </a>
                 <ConnectButton />
