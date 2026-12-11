@@ -52,7 +52,19 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </header>
           <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">{children}</main>
           <footer className="mx-auto max-w-6xl space-y-4 border-t border-line px-4 pt-6 pb-10 text-xs leading-relaxed text-muted sm:px-6">
-            <BuiltOnBase />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <BuiltOnBase />
+              <p className="text-sm">
+                Built by{" "}
+                <a href="https://github.com/lopeselio" className="font-medium text-ink hover:text-accent-ink">
+                  Elio Lopes
+                </a>{" "}
+                ·{" "}
+                <a href="https://x.com/elioCodes" className="font-medium text-ink hover:text-accent-ink">
+                  @elioCodes
+                </a>
+              </p>
+            </div>
             <p>
               Open-source demo built for Base Stocks Maxxing. Not affiliated with Coinbase or Base. Not financial
               advice. Coinbase Tokenized Stocks are not available to US persons, and trading is disabled for US
