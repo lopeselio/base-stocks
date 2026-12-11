@@ -25,6 +25,10 @@ script prints. If the script returns `ok: false`, relay its `detail` in one line
 `{to, data, value, chainId}` transactions. You submit them with Bankr's arbitrary-transaction
 tool (`submit_raw_transaction`), one at a time, in order.
 
+**Requirements.** The Bankr wallet needs "Enable arbitrary contract calls" switched on, about
+0.00003 ETH on Base for gas, and USDC (to buy) or bMAG7 (to sell). Prices and quotes need
+none of these.
+
 ## Who can trade
 
 Coinbase tokenized stocks are not available to US persons. Before the first trade in a
