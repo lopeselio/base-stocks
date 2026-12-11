@@ -1,167 +1,237 @@
 import Link from "next/link";
+import { BASE_STOCKS_DEPLOYMENTS, BMAG7_MORPHO_MARKET_ID } from "@base-stocks/sdk";
 import { api } from "@/lib/api";
-import { ago, basescan, num, usd } from "@/lib/format";
+import { basescan, short, usd } from "@/lib/format";
 import { BuiltOnBase } from "@/components/Brand";
+import { InView } from "@/components/landing/InView";
+import { WeekChart } from "@/components/landing/WeekChart";
+import { AgentTerminal, GuardBand, WeightBars, ZapFlow } from "@/components/landing/Graphics";
+import "./landing.css";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
-  const [board, preview, deployed] = await Promise.all([api.board(), api.mag7(), api.baskets().catch(() => [])]);
+const GITHUB = "https://github.com/lopeselio/base-stocks";
+
+export default async function Landing() {
+  const [board, baskets] = await Promise.all([api.board().catch(() => []), api.baskets().catch(() => [])]);
+  const bmag7 = baskets.find((b) => b.address.toLowerCase() === BASE_STOCKS_DEPLOYMENTS.bMAG7.toLowerCase());
+  const nvda = board.find((r) => r.symbol.startsWith("NVDA"));
+  const nav = bmag7?.navPerUnit;
+
+  const conversation: { who: "you" | "agent"; text: string }[] = [
+    { who: "you", text: "What is NVDA trading at?" },
+    {
+      who: "agent",
+      text: !nvda
+        ? "I check the Chainlink feed first, then the Aerodrome pool."
+        : nvda.stale && nvda.marketPrice
+          ? `${usd(nvda.marketPrice)} on Aerodrome. The Chainlink feed is paused until markets reopen.`
+          : `${usd(nvda.price)} from the Chainlink feed${nvda.marketPrice ? `, ${usd(nvda.marketPrice)} on Aerodrome` : ""}. Safe to lend against.`,
+    },
+    { who: "you", text: "Buy 0.01 bMAG7 with USDC." },
+    {
+      who: "agent",
+      text: nav
+        ? `That costs about ${usd(nav * 0.01 * 1.002)} USDC, ${usd(nav * 0.01 * 1.012)} at most with 1% slippage. Go ahead?`
+        : "Quoted in USDC with 1% slippage. Go ahead?",
+    },
+  ];
+
+  const contracts = [
+    { name: "bMAG7", role: "Magnificent 7 index token", address: BASE_STOCKS_DEPLOYMENTS.bMAG7 },
+    { name: "BasketFactory", role: "Deploys new baskets", address: BASE_STOCKS_DEPLOYMENTS.basketFactory },
+    { name: "BasketZap", role: "Buys and sells baskets with USDC", address: BASE_STOCKS_DEPLOYMENTS.basketZap },
+    { name: "BasketOracle", role: "Weekend-safe bMAG7 price", address: BASE_STOCKS_DEPLOYMENTS.bMAG7Oracle },
+  ];
 
   return (
-    <div className="space-y-14">
-      <section className="max-w-3xl space-y-4">
+    <div className="-mt-10">
+      <section className="pt-14 pb-10 sm:pt-20">
         <BuiltOnBase />
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">
-          Index funds you can mint on a <span className="text-accent-ink">Saturday</span>.
+        <h1 className="mt-6 max-w-[15ch] text-5xl leading-[1.02] font-semibold tracking-[-0.035em] sm:text-7xl">
+          Index funds you can mint on a Saturday.
         </h1>
-        <p className="text-lg leading-relaxed text-muted">
-          A basket is an ERC-20 backed 1:1 by Coinbase tokenized stocks. You mint it by depositing the stocks and redeem
-          it for them. Mint and redeem never read an oracle, and reinvested dividends compound automatically through
-          each stock&apos;s multiplier.
+        <p className="mt-6 max-w-[60ch] text-lg leading-relaxed text-muted sm:text-xl">
+          Open-source contracts and tools for Coinbase tokenized stocks on Base. Buy a stock index with USDC, price any
+          stock around the clock, and borrow against your basket without being liquidated on a stale weekend price.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <Link href="/markets" className="rounded-lg bg-accent px-5 py-3 font-medium text-white hover:bg-accent-hover">
+            Open the app
+          </Link>
+          <Link href="/build" className="rounded-lg border border-line px-5 py-3 font-medium hover:border-accent">
+            Build a basket
+          </Link>
+          <a href={GITHUB} className="px-2 py-3 font-medium text-muted hover:text-ink">
+            Read the code
+          </a>
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-3xl bg-[#0000ff] p-5 text-white sm:p-10">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-4">
+          <p className="max-w-[34ch] text-xl leading-snug font-medium sm:text-2xl">
+            Stock tokens trade every hour of the week. Their price feeds don&apos;t.
+          </p>
+          <div className="flex gap-5 text-sm text-white/80">
+            <span className="flex items-center gap-2">
+              <span className="h-0.5 w-6 bg-white" aria-hidden />
+              Aerodrome pool price
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="h-1 w-6 rounded bg-[#9fc2ff]" aria-hidden />
+              Chainlink NAV feed
+            </span>
+          </div>
+        </div>
+        <WeekChart />
+        <p className="mt-2 text-xs text-white/60">Illustration of one trading week.</p>
+      </section>
+
+      <section className="py-20 sm:py-28">
+        <p className="max-w-[46ch] text-2xl leading-snug font-medium tracking-tight sm:text-3xl">
+          Base lists 488 Coinbase stocks. Only 14 have a Chainlink price, and every one of those holds Friday&apos;s
+          value until Sunday night. Lenders, index funds and AI agents all need a price they can trust at any hour.
+          base-stocks provides one, along with the contracts that depend on it.
         </p>
       </section>
 
-      <section className="space-y-4">
-        <div className="flex items-end justify-between gap-4">
-          <h2 className="text-xl font-semibold">Baskets</h2>
-          {deployed.length === 0 && <span className="text-sm text-muted">Preview, not yet deployed</span>}
-        </div>
+      <div className="space-y-24 sm:space-y-32">
+        <Feature
+          title="Buy seven stocks in one transaction"
+          body="BasketZap swaps your USDC for every stock in the basket on Aerodrome and mints the index token in the same transaction. Selling runs the same steps in reverse, and you set the most you'll pay before you sign."
+          fact="First mainnet purchase: 0.005 bMAG7 for $1.2176, 0.11% above its value."
+          link={{ href: `/basket/${BASE_STOCKS_DEPLOYMENTS.bMAG7}`, label: "Buy bMAG7" }}
+        >
+          <ZapFlow />
+        </Feature>
 
-        {deployed.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {deployed.map((b) => (
-              <Link
-                key={b.address}
-                href={`/basket/${b.address}`}
-                className="rounded-xl border border-line bg-surface p-5 hover:border-accent"
+        <Feature
+          flip
+          title="A weekend price lenders can rely on"
+          body="The price guard uses the Chainlink feed while it's fresh. When the feed stops for the weekend, it uses the Aerodrome price instead, but only within 10% of Friday's close. Past that it refuses to answer, so a lending market pauses instead of liquidating anyone on a price nobody can check."
+          fact="bMAG7 is accepted as collateral in a live Morpho market, priced this way."
+          link={{
+            href: `https://app.morpho.org/base/market/${BMAG7_MORPHO_MARKET_ID}`,
+            label: "See the Morpho market",
+          }}
+        >
+          <GuardBand />
+        </Feature>
+
+        <Feature
+          title="Build your own index"
+          body="Pick stocks and weights, name the basket and deploy it from your wallet. Every basket holds its stocks one to one, has no owner and charges no fees, and reinvested dividends grow it automatically."
+          fact="If every stock in it trades on Aerodrome, it can be bought with USDC straight away."
+          link={{ href: "/build", label: "Build a basket" }}
+        >
+          <WeightBars />
+        </Feature>
+
+        <Feature
+          flip
+          plain
+          title="Built for AI agents"
+          body="An MCP server and a Coinbase AgentKit provider let agents look up any stock, check whether a price is safe to lend against, and quote, buy or sell baskets with USDC. Each answer reports where the price came from."
+          fact="The prices in this conversation come from the live API."
+          link={{ href: `${GITHUB}/tree/main/packages/agentkit`, label: "Add it to your agent" }}
+        >
+          <AgentTerminal lines={conversation} />
+        </Feature>
+      </div>
+
+      <section className="mt-28 border-t border-line pt-14 sm:mt-36">
+        <div className="grid gap-10 md:grid-cols-[1fr_1.4fr]">
+          <div>
+            <h2 className="text-3xl font-semibold tracking-tight">Live on Base mainnet</h2>
+            <p className="mt-4 max-w-[42ch] leading-relaxed text-muted">
+              {nav
+                ? `One bMAG7 is worth ${usd(nav)} right now, the sum of the seven stocks it holds.`
+                : "bMAG7 holds the seven Magnificent 7 stocks one to one."}{" "}
+              The contracts are immutable and have no admin keys.
+            </p>
+          </div>
+          <div className="divide-y divide-line rounded-2xl border border-line">
+            {contracts.map((c) => (
+              <a
+                key={c.name}
+                href={basescan(c.address)}
+                className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-4 hover:bg-tint"
               >
-                <div className="flex items-baseline justify-between">
-                  <span className="font-semibold">{b.symbol}</span>
-                  <span className="num text-lg">{usd(b.navPerUnit)}</span>
-                </div>
-                <p className="mt-1 text-sm text-muted">
-                  {b.name} · {b.components.map((c) => c.symbol).join(" ")}
-                </p>
-                <p className="mt-3 text-xs text-muted">
-                  {num(Number(b.totalSupply) / 1e18, 2)} units outstanding ·{" "}
-                  {b.navFresh ? "all feeds fresh" : "some feeds stale (market closed?)"}
-                </p>
-              </Link>
+                <span>
+                  <span className="font-semibold">{c.name}</span>
+                  <span className="ml-3 text-sm text-muted">{c.role}</span>
+                </span>
+                <span className="num text-sm text-accent-ink">{short(c.address)}</span>
+              </a>
             ))}
           </div>
-        ) : (
-          <div className="rounded-xl border border-line bg-surface">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line p-5">
-              <div>
-                <div className="font-semibold">bMAG7 · Base Mag7</div>
-                <div className="text-sm text-muted">0.1 of each Magnificent 7 stock per basket unit</div>
-              </div>
-              <div className="text-right">
-                <div className="num text-2xl font-semibold">{usd(preview.nav)}</div>
-                <div className="text-xs text-muted">
-                  NAV per unit · {preview.allFresh ? "all feeds fresh" : "some feeds stale"}
-                </div>
-              </div>
-            </div>
-            <ComponentTable rows={preview.components} />
-          </div>
-        )}
+        </div>
       </section>
 
-      <section className="space-y-4">
-        <div className="flex items-end justify-between">
-          <h2 className="text-xl font-semibold">Live board</h2>
-          <Link href="/stocks" className="text-sm text-accent-ink">
-            All listed stocks →
+      <section className="mt-24 mb-8 rounded-3xl bg-tint px-6 py-14 sm:px-12">
+        <h2 className="max-w-[24ch] text-3xl font-semibold tracking-tight sm:text-4xl">
+          Use the app, or build on the same contracts.
+        </h2>
+        <p className="mt-4 max-w-[56ch] leading-relaxed text-muted">
+          Everything here is MIT licensed: the Solidity contracts, the TypeScript SDK, the API, the MCP server and the
+          AgentKit provider. Trading is unavailable to US persons.
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link href="/markets" className="rounded-lg bg-accent px-5 py-3 font-medium text-white hover:bg-accent-hover">
+            Open the app
           </Link>
-        </div>
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-          <table className="w-full min-w-[560px] text-sm">
-            <thead className="text-left text-xs text-muted">
-              <tr className="border-b border-line">
-                <th className="px-5 py-3 font-medium">Stock</th>
-                <th className="px-5 py-3 text-right font-medium">NAV</th>
-                <th className="px-5 py-3 text-right font-medium" title="Aerodrome USDC pool, 30-min TWAP. Trades 24/7.">
-                  Market (24/7)
-                </th>
-                <th className="px-5 py-3 text-right font-medium">Shares per token</th>
-                <th className="px-5 py-3 text-right font-medium">Feed updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {board.map((r) => (
-                <tr key={r.symbol} className="border-b border-line last:border-0">
-                  <td className="px-5 py-3">
-                    <a href={basescan(r.token)} className="font-medium hover:text-accent-ink">
-                      {r.symbol}
-                    </a>
-                  </td>
-                  <td className="num px-5 py-3 text-right">{usd(r.price)}</td>
-                  <td className="num px-5 py-3 text-right">
-                    {r.marketPrice === undefined ? (
-                      <span className="text-muted">–</span>
-                    ) : (
-                      <>
-                        {usd(r.marketPrice)}
-                        {r.premiumBps !== undefined && (
-                          <span
-                            className={`ml-1 text-xs ${Math.abs(r.premiumBps) >= 100 ? "text-warn" : "text-muted"}`}
-                          >
-                            {r.premiumBps >= 0 ? "+" : ""}
-                            {(r.premiumBps / 100).toFixed(2)}%
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </td>
-                  <td className="num px-5 py-3 text-right">
-                    {num(r.multiplier, 6)}
-                    {r.pendingAt && <span className="ml-2 text-xs text-warn">change scheduled</span>}
-                  </td>
-                  <td className={`px-5 py-3 text-right ${r.stale ? "text-warn" : "text-muted"}`}>
-                    {ago(r.updatedAt)}
-                    {r.stale && " · stale"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <a
+            href={GITHUB}
+            className="rounded-lg border border-line bg-surface px-5 py-3 font-medium hover:border-accent"
+          >
+            Read the code
+          </a>
         </div>
       </section>
     </div>
   );
 }
 
-function ComponentTable({
-  rows,
+function Feature({
+  title,
+  body,
+  fact,
+  link,
+  flip,
+  plain,
+  children,
 }: {
-  rows: { symbol: string; units: number; shares: number; price: number; value: number; stale: boolean }[];
+  title: string;
+  body: string;
+  fact: string;
+  link: { href: string; label: string };
+  flip?: boolean;
+  plain?: boolean;
+  children: React.ReactNode;
 }) {
+  const external = link.href.startsWith("http");
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] text-sm">
-        <thead className="text-left text-xs text-muted">
-          <tr className="border-b border-line">
-            <th className="px-5 py-3 font-medium">Component</th>
-            <th className="px-5 py-3 text-right font-medium">Tokens / unit</th>
-            <th className="px-5 py-3 text-right font-medium">Shares / unit</th>
-            <th className="px-5 py-3 text-right font-medium">Price</th>
-            <th className="px-5 py-3 text-right font-medium">Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((c) => (
-            <tr key={c.symbol} className="border-b border-line last:border-0">
-              <td className="px-5 py-3 font-medium">{c.symbol}</td>
-              <td className="num px-5 py-3 text-right">{num(c.units)}</td>
-              <td className="num px-5 py-3 text-right">{num(c.shares, 8)}</td>
-              <td className={`num px-5 py-3 text-right ${c.stale ? "text-warn" : ""}`}>{usd(c.price)}</td>
-              <td className="num px-5 py-3 text-right">{usd(c.value)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <InView className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
+      <div className={flip ? "md:order-2" : ""}>
+        <h2 className="max-w-[18ch] text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">{title}</h2>
+        <p className="mt-5 max-w-[52ch] leading-relaxed text-muted">{body}</p>
+        <p className="mt-5 max-w-[52ch] border-l-2 border-accent pl-4 text-sm leading-relaxed">{fact}</p>
+        {external ? (
+          <a href={link.href} className="mt-6 inline-block font-medium text-accent-ink hover:underline">
+            {link.label}
+          </a>
+        ) : (
+          <Link href={link.href} className="mt-6 inline-block font-medium text-accent-ink hover:underline">
+            {link.label}
+          </Link>
+        )}
+      </div>
+      <div
+        className={`${flip ? "md:order-1" : ""} ${plain ? "" : "rounded-3xl border border-line bg-tint p-4 sm:p-6"}`}
+      >
+        {children}
+      </div>
+    </InView>
   );
 }
