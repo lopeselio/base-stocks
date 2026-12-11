@@ -33,6 +33,7 @@ building on them runs into the same problems:
 | [`packages/contracts`](packages/contracts) | Foundry. `StockBasket`, `BasketFactory`, `BasketZap`, `BasketOracle`, `StockPriceLib`, `PoolPriceLib`, `GuardedPriceLib`, `IB20Asset`, `B20Mock`, `B20ForkUtils` |
 | [`packages/mcp`](packages/mcp) | `@base-stocks/mcp`: read-only MCP server so AI agents can query stocks, prices, portfolios and baskets |
 | [`packages/agentkit`](packages/agentkit) | `@base-stocks/agentkit`: Coinbase AgentKit action provider. Agents price any stock and buy or sell baskets with USDC |
+| [`integrations/bankr/base-stocks`](integrations/bankr/base-stocks) | Bankr skill: Bankr agents price any stock and buy or sell bMAG7 with USDC from the user's Bankr wallet |
 | [`apps/api`](apps/api) | Fastify API (`/v1/board`, `/v1/stocks`, `/v1/stocks/:id/price`, `/v1/baskets`, …) with caching |
 | [`apps/web`](apps/web) | Next.js app: live board with NAV vs 24/7 market prices, all stocks, a basket builder, and basket pages with USDC buy/sell and in-kind mint/redeem (trading disabled for US visitors) |
 | [`examples/quickstart`](examples/quickstart) | Live stock board + portfolio CLI |
@@ -69,6 +70,17 @@ const agentkit = await AgentKit.from({
   walletProvider,
   actionProviders: [baseStocksActionProvider()],
 });
+```
+
+[Bankr](https://bankr.bot) agents get the same abilities from the
+[`base-stocks` Bankr skill](integrations/bankr/base-stocks). Its script prints unsigned transactions,
+which the agent submits from the user's Bankr wallet after one confirmation:
+
+```text
+> what's ORCL worth?
+ORCLc: $94.27 (Aerodrome pool, 30-minute average).
+> buy 0.01 bMAG7 with USDC
+Buy 0.01 bMAG7 for about $2.40 USDC (at most $2.43)? yes/no
 ```
 
 ## Quickstart
