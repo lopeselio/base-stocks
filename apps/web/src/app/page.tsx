@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { ago, basescan, num, usd } from "@/lib/format";
+import { BuiltOnBase } from "@/components/Brand";
 
 export const dynamic = "force-dynamic";
 
@@ -10,14 +11,14 @@ export default async function Home() {
   return (
     <div className="space-y-14">
       <section className="max-w-3xl space-y-4">
-        <p className="text-sm font-medium text-accent">Onchain stock baskets on Base</p>
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          Index funds you can mint on a Saturday.
+        <BuiltOnBase />
+        <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">
+          Index funds you can mint on a <span className="text-accent-ink">Saturday</span>.
         </h1>
         <p className="text-lg leading-relaxed text-muted">
-          A basket is an ERC-20 backed 1:1 by Coinbase tokenized stocks. You mint it by depositing the stocks and
-          redeem it for them. Mint and redeem never read an oracle, and reinvested dividends compound automatically
-          through each stock&apos;s multiplier.
+          A basket is an ERC-20 backed 1:1 by Coinbase tokenized stocks. You mint it by depositing the stocks and redeem
+          it for them. Mint and redeem never read an oracle, and reinvested dividends compound automatically through
+          each stock&apos;s multiplier.
         </p>
       </section>
 
@@ -71,7 +72,7 @@ export default async function Home() {
       <section className="space-y-4">
         <div className="flex items-end justify-between">
           <h2 className="text-xl font-semibold">Live board</h2>
-          <Link href="/stocks" className="text-sm text-accent">
+          <Link href="/stocks" className="text-sm text-accent-ink">
             All listed stocks →
           </Link>
         </div>
@@ -92,7 +93,7 @@ export default async function Home() {
               {board.map((r) => (
                 <tr key={r.symbol} className="border-b border-line last:border-0">
                   <td className="px-5 py-3">
-                    <a href={basescan(r.token)} className="font-medium hover:text-accent">
+                    <a href={basescan(r.token)} className="font-medium hover:text-accent-ink">
                       {r.symbol}
                     </a>
                   </td>
@@ -104,7 +105,9 @@ export default async function Home() {
                       <>
                         {usd(r.marketPrice)}
                         {r.premiumBps !== undefined && (
-                          <span className={`ml-1 text-xs ${Math.abs(r.premiumBps) >= 100 ? "text-warn" : "text-muted"}`}>
+                          <span
+                            className={`ml-1 text-xs ${Math.abs(r.premiumBps) >= 100 ? "text-warn" : "text-muted"}`}
+                          >
                             {r.premiumBps >= 0 ? "+" : ""}
                             {(r.premiumBps / 100).toFixed(2)}%
                           </span>
