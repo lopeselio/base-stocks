@@ -43,16 +43,14 @@ export function StockSearch({ stocks }: { stocks: Row[] }) {
             {rows.map((r) => (
               <tr key={r.contractAddress} className="border-b border-line last:border-0">
                 <td className="px-5 py-3">
-                  <a href={basescan(r.contractAddress)} className="font-medium hover:text-accent">
+                  <a href={basescan(r.contractAddress)} className="font-medium hover:text-accent-ink">
                     {r.symbol}
                   </a>
                   <div className="text-xs text-muted">{r.name}</div>
                 </td>
                 <td className="num px-5 py-3 text-right">{r.navPrice ? usd(r.navPrice) : "—"}</td>
                 <td className="num px-5 py-3 text-right">{num(r.multiplier, 6)}</td>
-                <td className="num px-5 py-3 text-right">
-                  {r.navPrice ? compactUsd(r.navPrice * r.supply) : "—"}
-                </td>
+                <td className="num px-5 py-3 text-right">{r.navPrice ? compactUsd(r.navPrice * r.supply) : "—"}</td>
               </tr>
             ))}
           </tbody>

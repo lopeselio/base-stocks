@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import { Providers } from "./providers";
 import { ConnectButton } from "@/components/ConnectButton";
+import { BuiltOnBase, Logo } from "@/components/Brand";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -14,15 +15,22 @@ export const metadata: Metadata = {
     "Open-source baskets of Coinbase tokenized stocks (B20) on Base. In-kind mint and redeem, dividends compound via multipliers.",
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0b0d" },
+  ],
+};
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <Providers>
-          <header className="border-b border-line">
+          <header className="sticky top-0 z-10 border-b border-line bg-bg/90 backdrop-blur">
             <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-              <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-                <span className="inline-block h-3 w-3 rounded-sm bg-accent" aria-hidden />
+              <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+                <Logo />
                 base-stocks
               </Link>
               <nav className="flex items-center gap-5 text-sm text-muted">
@@ -40,10 +48,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </div>
           </header>
           <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">{children}</main>
-          <footer className="mx-auto max-w-6xl px-4 pb-10 text-xs leading-relaxed text-muted sm:px-6">
-            Open-source demo built for Base Stocks Maxxing. Not affiliated with Coinbase or Base. Not financial
-            advice. Coinbase Tokenized Stocks are not available to US persons, and trading is disabled for US visitors.
-            Prices are Chainlink total-return values that hold their last value when markets are closed.
+          <footer className="mx-auto max-w-6xl space-y-4 border-t border-line px-4 pt-6 pb-10 text-xs leading-relaxed text-muted sm:px-6">
+            <BuiltOnBase />
+            <p>
+              Open-source demo built for Base Stocks Maxxing. Not affiliated with Coinbase or Base. Not financial
+              advice. Coinbase Tokenized Stocks are not available to US persons, and trading is disabled for US
+              visitors. Prices are Chainlink total-return values that hold their last value when markets are closed.
+            </p>
           </footer>
         </Providers>
       </body>

@@ -25,7 +25,7 @@ export function ConnectButton() {
     <button
       disabled={!injected || isPending}
       onClick={() => injected && connect({ connector: injected })}
-      className="rounded-md bg-accent px-3 py-1.5 font-medium text-white disabled:opacity-50"
+      className="rounded-md bg-accent hover:bg-accent-hover px-3 py-1.5 font-medium text-white disabled:opacity-50"
     >
       {isPending ? "Connecting…" : "Connect wallet"}
     </button>

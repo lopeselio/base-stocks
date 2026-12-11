@@ -28,7 +28,7 @@ export default async function BasketPage({ params }: { params: Promise<{ address
       <div className="space-y-6">
         <div>
           <p className="text-sm text-muted">
-            <a href={basescan(basket.address)} className="num hover:text-accent">
+            <a href={basescan(basket.address)} className="num hover:text-accent-ink">
               {short(basket.address)}
             </a>
           </p>
@@ -71,7 +71,7 @@ export default async function BasketPage({ params }: { params: Promise<{ address
               {basket.components.map((c) => (
                 <tr key={c.token} className="border-b border-line last:border-0">
                   <td className="px-5 py-3">
-                    <a href={basescan(c.token)} className="font-medium hover:text-accent">
+                    <a href={basescan(c.token)} className="font-medium hover:text-accent-ink">
                       {c.symbol}
                     </a>
                   </td>
