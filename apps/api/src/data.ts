@@ -11,6 +11,7 @@ import {
   readBasket,
   readBasketMarket,
   readFeedPrice,
+  readFeedPriceAt,
   readPoolPrice,
   readStock,
 } from "@base-stocks/sdk";
@@ -32,6 +33,9 @@ export interface BoardRow {
   /** (market - feed) / feed, in basis points. */
   premiumBps?: number;
   pool?: Address;
+  /** NAV change over the last 7 / 30 days, as a fraction (0.05 = +5%). From Chainlink round history. */
+  return7d?: number;
+  return30d?: number;
 }
 
 export interface ListingRow {
@@ -63,6 +67,9 @@ export interface BasketJson {
   }[];
   /** Basket valued at Aerodrome pool TWAPs; present when every component has a pool. */
   market?: { navPerUnit: number; premiumBps?: number };
+  /** Change in the value of one unit over 7 / 30 days at today's share counts, as a fraction. */
+  return7d?: number;
+  return30d?: number;
 }
 
 /** Best available price for one stock: a fresh NAV feed, else the pool TWAP, else a stale feed. */
@@ -92,6 +99,10 @@ export interface DataSource {
 }
 
 export class NotFoundError extends Error {}
+
+const DAY = 86_400;
+const change = (now: number, then: number | undefined) =>
+  then && then > 0 ? Number((now / then - 1).toFixed(6)) : undefined;
 
 const bps = (market: number | undefined, nav: number) =>
   market === undefined || nav <= 0 ? undefined : Math.round(((market - nav) / nav) * 10_000);
@@ -137,9 +148,31 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     }
   });
 
-  const poolOf = cachedBy(60 * 60_000, async (token: Address) => poolFor(token) ?? (await findUsdcPool(client, token)) ?? null);
+  /** NAV per feed 7 and 30 days ago. Slow (a binary search per feed), so cached for an hour. */
+  const history = cached(60 * 60_000, async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const out = new Map<string, { p7?: number; p30?: number }>();
+    await Promise.all(
+      (await feeds()).map(async (f) => {
+        const [a, b] = await Promise.all(
+          [7, 30].map((d) => readFeedPriceAt(client, f.feed, now - d * DAY).catch(() => undefined)),
+        );
+        out.set(f.token.toLowerCase(), { p7: a && Number(a.answer) / 1e8, p30: b && Number(b.answer) / 1e8 });
+      }),
+    );
+    return out;
+  });
+  /** History if it is ready within `ms`; otherwise carry on without returns (the lookup keeps running and caches). */
+  const historySoon = (ms = 6000) =>
+    Promise.race([history().catch(() => undefined), new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
+
+  const poolOf = cachedBy(
+    60 * 60_000,
+    async (token: Address) => poolFor(token) ?? (await findUsdcPool(client, token)) ?? null,
+  );
 
   const board = cached(30_000, async (): Promise<BoardRow[]> => {
+    const hist = await historySoon();
     const rows = await Promise.all(
       (await feeds()).map(async (f) => {
         const [state, price, pool] = await Promise.all([
@@ -162,6 +195,8 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
           marketPrice,
           premiumBps: bps(marketPrice, nav),
           pool: pool ?? undefined,
+          return7d: change(nav, hist?.get(f.token.toLowerCase())?.p7),
+          return30d: change(nav, hist?.get(f.token.toLowerCase())?.p30),
         };
       }),
     );
@@ -185,8 +220,28 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
 
   const basket = cachedBy(15_000, async (address: Address): Promise<BasketJson> => {
     const b = await readBasket(client, address);
-    const m = await readBasketMarket(client, b).catch(() => undefined);
+    const [m, hist, rows] = await Promise.all([
+      readBasketMarket(client, b).catch(() => undefined),
+      historySoon(),
+      board().catch(() => [] as BoardRow[]),
+    ]);
+    // Value one unit now and N days ago at today's share counts (dividend reinvestment is ignored).
+    const unitReturn = (key: "p7" | "p30") => {
+      let now = 0;
+      let then = 0;
+      for (const c of b.components) {
+        const price = rows.find((r) => r.token.toLowerCase() === c.token.toLowerCase())?.price;
+        const past = hist?.get(c.token.toLowerCase())?.[key];
+        if (price === undefined || past === undefined) return undefined;
+        const shares = Number(c.sharesPerUnit) / 1e8; // underlying shares per basket unit, 8 decimals
+        now += shares * price;
+        then += shares * past;
+      }
+      return change(now, then);
+    };
     return {
+      return7d: unitReturn("p7"),
+      return30d: unitReturn("p30"),
       address: b.address,
       name: b.name,
       symbol: b.symbol,
@@ -213,8 +268,9 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     if (/^0x[0-9a-fA-F]{40}$/.test(id)) token = id as Address;
     else {
       const k = id.toLowerCase();
-      token = (await stocks()).find((s) => s.symbol.toLowerCase() === k || s.symbol.toLowerCase() === `${k}c`)
-        ?.contractAddress;
+      token = (await stocks()).find(
+        (s) => s.symbol.toLowerCase() === k || s.symbol.toLowerCase() === `${k}c`,
+      )?.contractAddress;
     }
     if (!token) throw new NotFoundError(`unknown stock ${id}`);
 
