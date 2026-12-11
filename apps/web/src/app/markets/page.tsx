@@ -2,6 +2,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { ago, basescan, num, usd } from "@/lib/format";
 import { Change } from "@/components/Change";
+import { isBackfilled, themeOf } from "@/lib/themes";
 
 export const dynamic = "force-dynamic";
 
@@ -37,8 +38,11 @@ export default async function Markets() {
                   <span className="num text-lg">{usd(b.navPerUnit)}</span>
                 </div>
                 <p className="mt-1 text-sm text-muted">
-                  {b.name} · {b.components.map((c) => c.symbol).join(" ")}
+                  {b.name} · {b.components.map((c) => c.symbol.replace(/c$/, "")).join(" ")}
                 </p>
+                {themeOf(b.address) && (
+                  <p className="mt-3 text-sm leading-relaxed">{themeOf(b.address)!.description}</p>
+                )}
                 <div className="mt-4 flex gap-6 text-sm">
                   <span>
                     <span className="text-muted">7 days </span>
@@ -49,6 +53,11 @@ export default async function Markets() {
                     <Change value={b.return30d} />
                   </span>
                 </div>
+                {isBackfilled(themeOf(b.address), 30) && (
+                  <p className="mt-2 text-xs text-muted">
+                    Launched {themeOf(b.address)!.launched}. Returns before launch are calculated from its stocks.
+                  </p>
+                )}
                 <p className="mt-3 text-xs text-muted">
                   {num(Number(b.totalSupply) / 1e18, 2)} units outstanding ·{" "}
                   {b.navFresh ? "all feeds fresh" : "some feeds stale (market closed?)"}

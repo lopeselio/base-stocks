@@ -122,8 +122,8 @@ export default async function Landing() {
         <Feature
           title="Build your own index"
           body="Pick stocks and weights, name the basket and deploy it from your wallet. Every basket holds its stocks one to one, has no owner and charges no fees, and reinvested dividends grow it automatically."
-          fact="If every stock in it trades on Aerodrome, it can be bought with USDC straight away."
-          link={{ href: "/build", label: "Build a basket" }}
+          fact="Three themed baskets are live and buyable with USDC: AI Compute, Frontier (SpaceX, Anthropic, Tesla, NVIDIA) and Crypto Balance Sheet."
+          link={{ href: "/markets", label: "See the baskets" }}
         >
           <WeightBars />
         </Feature>
