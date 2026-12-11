@@ -1,11 +1,15 @@
 export const usd = (n: number, digits = 2) =>
-  n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits });
+  n.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
 
 export const compactUsd = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
 
-export const num = (n: number, digits = 4) =>
-  n.toLocaleString("en-US", { maximumFractionDigits: digits });
+export const num = (n: number, digits = 4) => n.toLocaleString("en-US", { maximumFractionDigits: digits });
 
 export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -20,3 +24,6 @@ export function ago(ms: number, now = Date.now()) {
 }
 
 export const basescan = (a: string) => `https://basescan.org/address/${a}`;
+
+/** Signed percent from a fraction: 0.0512 → "+5.12%". */
+export const pct = (f: number, digits = 2) => `${f >= 0 ? "+" : ""}${(f * 100).toFixed(digits)}%`;

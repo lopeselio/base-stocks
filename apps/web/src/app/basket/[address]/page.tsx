@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { isAddress, type Address } from "viem";
 import { api } from "@/lib/api";
 import { isTradingRestricted } from "@/lib/geo";
-import { basescan, num, short, usd } from "@/lib/format";
+import { basescan, num, pct, short, usd } from "@/lib/format";
 import { TradePanel } from "@/components/TradePanel";
 import { ZapPanel } from "@/components/ZapPanel";
 import { BASE_STOCKS_DEPLOYMENTS } from "@base-stocks/sdk";
@@ -47,6 +47,7 @@ export default async function BasketPage({ params }: { params: Promise<{ address
                 }`}
               />
             )}
+            {basket.return30d !== undefined && <Stat label="Last 30 days" value={pct(basket.return30d)} />}
             <Stat label="Units outstanding" value={num(Number(basket.totalSupply) / 1e18, 4)} />
             <Stat label="Basket value" value={usd((nav * Number(basket.totalSupply)) / 1e18)} />
           </div>

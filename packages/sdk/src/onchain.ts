@@ -78,6 +78,52 @@ export async function readFeedPrice(
   };
 }
 
+/**
+ * The feed's answer as of `timestamp` (unix seconds): the last round updated at or before it.
+ * Binary-searches the current Chainlink phase, so it costs about log2(rounds) reads.
+ * Returns undefined when the phase started after `timestamp` (no history that far back).
+ */
+export async function readFeedPriceAt(
+  client: StocksClient,
+  feed: Address,
+  timestamp: number,
+): Promise<{ answer: bigint; updatedAt: Date; roundId: bigint } | undefined> {
+  const [latestId, latestAnswer, , latestAt] = await client.readContract({
+    address: feed,
+    abi: aggregatorV3Abi,
+    functionName: "latestRoundData",
+  });
+  if (Number(latestAt) <= timestamp) return { answer: latestAnswer, updatedAt: new Date(Number(latestAt) * 1000), roundId: latestId };
+  const phase = latestId >> 64n;
+  const round = async (n: bigint) => {
+    try {
+      const [, answer, , updatedAt] = await client.readContract({
+        address: feed,
+        abi: aggregatorV3Abi,
+        functionName: "getRoundData",
+        args: [(phase << 64n) | n],
+      });
+      return updatedAt > 0n ? { answer, updatedAt: Number(updatedAt) } : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  let lo = 1n;
+  let hi = latestId & ((1n << 64n) - 1n);
+  const first = await round(lo);
+  if (!first || first.updatedAt > timestamp) return undefined;
+  // Invariant: round(lo) is at or before timestamp; round(hi) is after it.
+  while (hi - lo > 1n) {
+    const mid = (lo + hi) / 2n;
+    const r = await round(mid);
+    if (r && r.updatedAt <= timestamp) lo = mid;
+    else hi = mid;
+  }
+  const found = lo === 1n ? first : await round(lo);
+  if (!found || found.answer <= 0n) return undefined;
+  return { answer: found.answer, updatedAt: new Date(found.updatedAt * 1000), roundId: (phase << 64n) | lo };
+}
+
 /** Feeds loaded from the API by `loadNavFeeds`, keyed by lowercase token address. */
 const loadedFeeds = new Map<string, Address>();
 

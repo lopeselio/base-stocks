@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@base-org/account": "^2.5.1",
     "@base-stocks/sdk": "workspace:^",
     "@tanstack/react-query": "^5.106.1",
     "@wagmi/core": "3.6.9",

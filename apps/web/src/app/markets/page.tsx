@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { ago, basescan, num, usd } from "@/lib/format";
+import { Change } from "@/components/Change";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,16 @@ export default async function Markets() {
                 <p className="mt-1 text-sm text-muted">
                   {b.name} · {b.components.map((c) => c.symbol).join(" ")}
                 </p>
+                <div className="mt-4 flex gap-6 text-sm">
+                  <span>
+                    <span className="text-muted">7 days </span>
+                    <Change value={b.return7d} />
+                  </span>
+                  <span>
+                    <span className="text-muted">30 days </span>
+                    <Change value={b.return30d} />
+                  </span>
+                </div>
                 <p className="mt-3 text-xs text-muted">
                   {num(Number(b.totalSupply) / 1e18, 2)} units outstanding ·{" "}
                   {b.navFresh ? "all feeds fresh" : "some feeds stale (market closed?)"}
@@ -72,7 +83,7 @@ export default async function Markets() {
           </Link>
         </div>
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-          <table className="w-full min-w-[560px] text-sm">
+          <table className="w-full min-w-[760px] text-sm">
             <thead className="text-left text-xs text-muted">
               <tr className="border-b border-line">
                 <th className="px-5 py-3 font-medium">Stock</th>
@@ -80,6 +91,8 @@ export default async function Markets() {
                 <th className="px-5 py-3 text-right font-medium" title="Aerodrome USDC pool, 30-min TWAP. Trades 24/7.">
                   Market (24/7)
                 </th>
+                <th className="px-5 py-3 text-right font-medium">7 days</th>
+                <th className="px-5 py-3 text-right font-medium">30 days</th>
                 <th className="px-5 py-3 text-right font-medium">Shares per token</th>
                 <th className="px-5 py-3 text-right font-medium">Feed updated</th>
               </tr>
@@ -109,6 +122,12 @@ export default async function Markets() {
                         )}
                       </>
                     )}
+                  </td>
+                  <td className="px-5 py-3 text-right">
+                    <Change value={r.return7d} />
+                  </td>
+                  <td className="px-5 py-3 text-right">
+                    <Change value={r.return30d} />
                   </td>
                   <td className="num px-5 py-3 text-right">
                     {num(r.multiplier, 6)}
