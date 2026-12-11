@@ -1,0 +1,259 @@
+/* Landing page motion. Every element's static style is its meaningful final frame, so reduced motion loses nothing. */
+
+/* Hero: the week draws itself once, then the weekend gap and notes appear. */
+.lp-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: lp-draw 5.5s cubic-bezier(0.45, 0, 0.25, 1) 0.3s both;
+}
+.lp-feed {
+  animation-duration: 5.5s;
+}
+@keyframes lp-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.lp-weekend,
+.lp-gap,
+.lp-note {
+  animation: lp-fade 0.8s ease-out both;
+}
+.lp-weekend {
+  animation-delay: 3.7s;
+}
+.lp-note-1 {
+  animation-delay: 4.1s;
+}
+.lp-gap {
+  animation-delay: 5.2s;
+}
+.lp-note-2 {
+  animation-delay: 5.6s;
+}
+@keyframes lp-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Explainers start when scrolled into view. */
+[data-inview="false"] :is(.lp-pulse, .lp-scroll, .lp-state-open, .lp-state-paused, .lp-band, .lp-bar, .lp-line) {
+  animation-play-state: paused;
+}
+
+/* Zap: the basket token pulses as the swaps land. */
+.lp-pulse {
+  animation: lp-pulse 3.6s ease-out infinite;
+}
+@keyframes lp-pulse {
+  0%,
+  66% {
+    transform: scale(1);
+  }
+  76% {
+    transform: scale(1.12);
+  }
+  90%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Guard: the price scrolls past the oracle; the state flips while it is outside the band. */
+.lp-scroll {
+  animation: lp-scroll 8s linear infinite;
+}
+@keyframes lp-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-480px);
+  }
+}
+.lp-state-paused {
+  opacity: 0;
+  animation: lp-paused 8s linear infinite;
+}
+.lp-state-open {
+  animation: lp-open 8s linear infinite;
+}
+@keyframes lp-paused {
+  0%,
+  49.4% {
+    opacity: 0;
+  }
+  49.5%,
+  62.9% {
+    opacity: 1;
+  }
+  63%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes lp-open {
+  0%,
+  49.4% {
+    opacity: 1;
+  }
+  49.5%,
+  62.9% {
+    opacity: 0;
+  }
+  63%,
+  100% {
+    opacity: 1;
+  }
+}
+.lp-band {
+  animation: lp-band 8s linear infinite;
+}
+@keyframes lp-band {
+  0%,
+  49.4% {
+    fill: var(--accent);
+  }
+  49.5%,
+  62.9% {
+    fill: var(--warn);
+  }
+  63%,
+  100% {
+    fill: var(--accent);
+  }
+}
+
+/* Builder: weights move between three arrangements. */
+.lp-bar {
+  transform-origin: bottom;
+  animation: lp-bars 9s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes lp-bars {
+  0%,
+  22% {
+    transform: scaleY(var(--a));
+  }
+  33%,
+  55% {
+    transform: scaleY(var(--b));
+  }
+  66%,
+  88% {
+    transform: scaleY(var(--c));
+  }
+  100% {
+    transform: scaleY(var(--a));
+  }
+}
+
+/* Agent: lines appear one after another, hold together, then the conversation restarts (12s cycle). */
+.lp-line {
+  animation: 12s steps(1, end) infinite;
+}
+.lp-line:nth-child(1) {
+  animation-name: lp-line-0;
+}
+@keyframes lp-line-0 {
+  0% {
+    opacity: 1;
+  }
+
+  88% {
+    opacity: 1;
+  }
+  88.1%,
+  100% {
+    opacity: 0;
+  }
+}
+.lp-line:nth-child(2) {
+  animation-name: lp-line-1;
+}
+@keyframes lp-line-1 {
+  0%,
+  9.9% {
+    opacity: 0;
+  }
+  10%,
+  88% {
+    opacity: 1;
+  }
+  88.1%,
+  100% {
+    opacity: 0;
+  }
+}
+.lp-line:nth-child(3) {
+  animation-name: lp-line-2;
+}
+@keyframes lp-line-2 {
+  0%,
+  21.9% {
+    opacity: 0;
+  }
+  22%,
+  88% {
+    opacity: 1;
+  }
+  88.1%,
+  100% {
+    opacity: 0;
+  }
+}
+.lp-line:nth-child(4) {
+  animation-name: lp-line-3;
+}
+@keyframes lp-line-3 {
+  0%,
+  33.9% {
+    opacity: 0;
+  }
+  34%,
+  88% {
+    opacity: 1;
+  }
+  88.1%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-draw,
+  .lp-weekend,
+  .lp-gap,
+  .lp-note,
+  .lp-pulse,
+  .lp-scroll,
+  .lp-state-open,
+  .lp-band,
+  .lp-bar,
+  .lp-line {
+    animation: none !important;
+  }
+  .lp-state-paused {
+    animation: none !important;
+    opacity: 0;
+  }
+  .lp-motion-only {
+    display: none;
+  }
+}
+
+/* On phones the 1200-wide chart is too small for its notes; the legend above it carries the story. */
+@media (max-width: 640px) {
+  .lp-note text {
+    display: none;
+  }
+  .lp-week text {
+    font-size: 30px;
+  }
+}
