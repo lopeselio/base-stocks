@@ -16,6 +16,9 @@ export interface BoardRow {
   pool?: Address;
   marketPrice?: number;
   premiumBps?: number;
+  /** NAV change over 7 / 30 days, as a fraction. */
+  return7d?: number;
+  return30d?: number;
 }
 
 export interface ListingRow {
@@ -60,10 +63,16 @@ export interface BasketJson {
   }[];
   /** Valued at Aerodrome pool TWAPs; present when every component has a pool. */
   market?: { navPerUnit: number; premiumBps?: number };
+  /** Change in one unit's value over 7 / 30 days, as a fraction. */
+  return7d?: number;
+  return30d?: number;
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, path: string) {
+  constructor(
+    public status: number,
+    path: string,
+  ) {
     super(`API ${status} for ${path}`);
   }
 }
