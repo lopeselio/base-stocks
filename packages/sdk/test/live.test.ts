@@ -63,3 +63,28 @@ describe.skipIf(!process.env.LIVE)("live: Aerodrome pools and NAV feeds", () => 
     for (const s of KNOWN_STOCKS) expect(feedFor(s.token)?.toLowerCase()).toBe(s.feed.toLowerCase());
   });
 });
+
+describe.skipIf(!process.env.LIVE)("live: feed history", () => {
+  it("readFeedPriceAt returns the last round at or before the timestamp", async () => {
+    const { readFeedPriceAt, aggregatorV3Abi } = await import("../src/index.js");
+    const nvda = KNOWN_STOCKS.find((s) => s.symbol === "NVDAc")!;
+    const t = Math.floor(Date.now() / 1000) - 7 * 86400;
+    const at = await readFeedPriceAt(client, nvda.feed, t);
+    expect(at).toBeDefined();
+    expect(at!.updatedAt.getTime() / 1000).toBeLessThanOrEqual(t);
+    // The next round must be after t, so `at` really is the last one before it.
+    const [, , , nextAt] = await client.readContract({
+      address: nvda.feed,
+      abi: aggregatorV3Abi,
+      functionName: "getRoundData",
+      args: [at!.roundId + 1n],
+    });
+    expect(Number(nextAt)).toBeGreaterThan(t);
+  }, 60_000);
+
+  it("returns undefined before the current phase began", async () => {
+    const { readFeedPriceAt } = await import("../src/index.js");
+    const nvda = KNOWN_STOCKS.find((s) => s.symbol === "NVDAc")!;
+    expect(await readFeedPriceAt(client, nvda.feed, 1_600_000_000)).toBeUndefined();
+  }, 60_000);
+});
