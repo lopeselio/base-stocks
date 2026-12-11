@@ -13,6 +13,7 @@
   --tint: #eef0f3;
   --good: #0b7f4f;
   --warn: #b25d00;
+  --bad: #cf202f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -28,6 +29,7 @@
     --tint: #16181d;
     --good: #3ccf91;
     --warn: #ffb14a;
+  --bad: #ff6b6b;
   }
 }
 
@@ -43,6 +45,7 @@
   --color-tint: var(--tint);
   --color-good: var(--good);
   --color-warn: var(--warn);
+  --color-bad: var(--bad);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
