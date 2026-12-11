@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { isBackfilled, themeOf } from "@/lib/themes";
 import { isAddress, type Address } from "viem";
 import { api } from "@/lib/api";
 import { isTradingRestricted } from "@/lib/geo";
@@ -35,6 +36,9 @@ export default async function BasketPage({ params }: { params: Promise<{ address
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">
             {basket.symbol} <span className="text-muted">· {basket.name}</span>
           </h1>
+          {themeOf(basket.address) && (
+            <p className="mt-2 max-w-[60ch] leading-relaxed text-muted">{themeOf(basket.address)!.description}</p>
+          )}
           <div className="mt-4 flex flex-wrap gap-8">
             <Stat label="NAV per unit" value={usd(nav)} />
             {basket.market && (
@@ -47,7 +51,12 @@ export default async function BasketPage({ params }: { params: Promise<{ address
                 }`}
               />
             )}
-            {basket.return30d !== undefined && <Stat label="Last 30 days" value={pct(basket.return30d)} />}
+            {basket.return30d !== undefined && (
+              <Stat
+                label={isBackfilled(themeOf(basket.address), 30) ? "Last 30 days (calculated)" : "Last 30 days"}
+                value={pct(basket.return30d)}
+              />
+            )}
             <Stat label="Units outstanding" value={num(Number(basket.totalSupply) / 1e18, 4)} />
             <Stat label="Basket value" value={usd((nav * Number(basket.totalSupply)) / 1e18)} />
           </div>
