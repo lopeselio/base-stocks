@@ -7,6 +7,9 @@
 | BasketFactory | [`0x370EC470Da0294f938c5eA11Ddf3F69Dac575021`](https://basescan.org/address/0x370EC470Da0294f938c5eA11Ddf3F69Dac575021) |
 | bMAG7 (StockBasket, "Base Mag7") | [`0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF`](https://basescan.org/address/0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF) |
 | BasketZap | [`0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1`](https://basescan.org/address/0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1) |
+| AI Compute basket (bAI5) | [`0xd33a578Dd4b9d406d39DC87a9aBb2b568AC553f5`](https://basescan.org/address/0xd33a578Dd4b9d406d39DC87a9aBb2b568AC553f5) |
+| Frontier basket (bFRNT) | [`0x50DF8465aF54B688b4BdD69Ee032FF20CfdF3D2f`](https://basescan.org/address/0x50DF8465aF54B688b4BdD69Ee032FF20CfdF3D2f) |
+| Crypto Balance Sheet basket (bCRYP) | [`0x58f05158650b6096E2D03815889801b91559114A`](https://basescan.org/address/0x58f05158650b6096E2D03815889801b91559114A) |
 | Morpho Blue market: USDC loans against bMAG7 | id [`0x67df8168…45ae`](https://app.morpho.org/base/market/0x67df8168c3e814dccb91efa9f89ce3c0351b810d8625b06d09e1ace24c2f45ae) |
 | BasketOracle (bMAG7 / USD, guarded) | [`0x896eAb049D3Fba66bf0d4651A42dFe8A779C21E4`](https://basescan.org/address/0x896eAb049D3Fba66bf0d4651A42dFe8A779C21E4) |
 
@@ -63,3 +66,18 @@ native B20 precompiles from Solidity on mainnet.
 - The market is empty: borrowing starts once someone supplies USDC. On a weekend gap larger than 10% in any
   component, the oracle reverts, which pauses borrowing, collateral withdrawal and liquidations until the
   feeds update.
+
+### Themed baskets
+
+Deployed 2026-12-11 through the BasketFactory with `scripts/deploy-themes.sh`, for about 0.00003 ETH of gas in
+total. Each is equal-weight at about $100 per unit at deploy time, and every component has a Chainlink NAV feed and
+an Aerodrome USDC pool, so all three can be bought with USDC through BasketZap.
+
+| Basket | Components | Block | Transaction |
+| --- | --- | --- | --- |
+| AI Compute (bAI5) | NVDA, SNDK, INTC, MSFT, GOOGL | 68967664 | [`0x49915ba3…a4be`](https://basescan.org/tx/0x49915ba3a7bac8fe573c3cb068a5b66f945eba92587d837400a69538a0eea4be) |
+| Frontier (bFRNT) | SPCX, ANT, TSLA, NVDA | 68967697 | [`0xbb625070…5635`](https://basescan.org/tx/0xbb6250706cb6d7ca3c21f18a034ac3d31b69339f202b04a394bdd0dde5e29635) |
+| Crypto Balance Sheet (bCRYP) | MSTR, CRCL | 68967732 | [`0x29abc27f…08c1`](https://basescan.org/tx/0x29abc27f8420cce022eccb2af3f9d6f00a362544e15df35f84b93b25e47a08c1) |
+
+Verified after deploy: `isBasket` is true for each; values per unit were $100.69, $100.53 and $100.25; a 0.01-unit
+USDC quote through BasketZap was within 0.1% of value for all three.
