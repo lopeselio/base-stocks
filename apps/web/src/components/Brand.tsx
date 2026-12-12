@@ -1,10 +1,17 @@
-/** base-stocks mark: three rising bars, in Base Blue. Deliberately not Base's own square logo. */
-export function Logo({ size = 20 }: { size?: number }) {
+/**
+ * Punnet mark: one square split into holdings, like a portfolio treemap. One token, many stocks. The lines
+ * are cut out of the square, so it reads on light and dark backgrounds.
+ */
+export function Logo({ size = 22, className = "" }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className="shrink-0">
-      <rect x="2" y="13" width="5.5" height="9" rx="1" fill="var(--accent)" />
-      <rect x="9.25" y="8" width="5.5" height="14" rx="1" fill="var(--accent)" />
-      <rect x="16.5" y="2" width="5.5" height="20" rx="1" fill="var(--accent)" />
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className={`shrink-0 ${className}`}>
+      <defs>
+        <mask id="bs-cut">
+          <rect width="24" height="24" fill="#fff" />
+          <path d="M12.6 0v24M12.6 12.4H24" stroke="#000" strokeWidth="1.7" />
+        </mask>
+      </defs>
+      <rect x="2" y="2" width="20" height="20" rx="5" fill="var(--accent)" mask="url(#bs-cut)" />
     </svg>
   );
 }

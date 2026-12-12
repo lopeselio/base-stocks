@@ -257,3 +257,27 @@
     font-size: 30px;
   }
 }
+
+/* Hero tape: the stocks in our baskets, scrolling once a minute. Two copies of the row make the loop seamless. */
+.lp-tape {
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.lp-tape-row {
+  animation: lp-tape 60s linear infinite;
+}
+.lp-tape:hover .lp-tape-row {
+  animation-play-state: paused;
+}
+@keyframes lp-tape {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-tape-row {
+    animation: none;
+  }
+  .lp-tape {
+    overflow-x: auto;
+  }
+}

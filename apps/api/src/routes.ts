@@ -63,6 +63,24 @@ export async function registerRoutes(app: FastifyInstance, { data, corsOrigin = 
     return { baskets: await data.baskets() };
   });
 
+  app.get("/v1/weekend", async (_req, reply) => {
+    if (!data.weekend) return reply.code(404).send({ error: "not available" });
+    reply.header("cache-control", cache(30));
+    return data.weekend();
+  });
+
+  app.get<{ Params: { address: string } }>("/v1/baskets/:address/history", async (req, reply) => {
+    const { address } = req.params;
+    if (!isAddress(address)) return reply.code(400).send({ error: "invalid address" });
+    if (!data.history) return reply.code(404).send({ error: "not available" });
+    try {
+      reply.header("cache-control", cache(600));
+      return await data.history(address as Address);
+    } catch {
+      return reply.code(404).send({ error: "not a StockBasket" });
+    }
+  });
+
   app.get<{ Params: { address: string } }>("/v1/baskets/:address", async (req, reply) => {
     const { address } = req.params;
     if (!isAddress(address)) return reply.code(400).send({ error: "invalid address" });
