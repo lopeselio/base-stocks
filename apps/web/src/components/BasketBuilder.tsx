@@ -8,6 +8,8 @@ import { BASE_STOCKS_DEPLOYMENTS, basketFactoryAbi } from "@base-stocks/sdk";
 import { num, pct, usd } from "@/lib/format";
 import { StockLogo } from "@/components/StockLogo";
 import { Pip } from "@/components/Pip";
+import { BuilderPerformance, Sparkline, type Holdings } from "@/components/BuilderPerformance";
+import type { StockHistoryJson } from "@/lib/api";
 
 interface Draft {
   ok: true;
@@ -38,6 +40,8 @@ export interface BuilderBasket {
   symbol: string;
   address: Address;
   tokens: string[];
+  /** Tokens per unit, matching `tokens`. */
+  amounts?: number[];
   return7d?: number;
   return30d?: number;
 }
@@ -60,7 +64,15 @@ interface Insight {
  * today's NAV; the basket then holds fixed token amounts, so weights drift with prices (like a
  * price-weighted index) and dividends compound through each stock's multiplier.
  */
-export function BasketBuilder({ stocks, baskets = [] }: { stocks: BuilderStock[]; baskets?: BuilderBasket[] }) {
+export function BasketBuilder({
+  stocks,
+  baskets = [],
+  history,
+}: {
+  stocks: BuilderStock[];
+  baskets?: BuilderBasket[];
+  history?: StockHistoryJson;
+}) {
   const [weights, setWeights] = useState<Record<string, number>>({});
   const [unitValue, setUnitValue] = useState("100");
   const [name, setName] = useState("");
@@ -121,6 +133,20 @@ export function BasketBuilder({ stocks, baskets = [] }: { stocks: BuilderStock[]
   });
 
   const insights = useMemo(() => buildInsights(rows, baskets), [rows, baskets]);
+  const holdingsKey = rows.map((r) => `${r.token}:${r.unitAmount}`).join(",");
+  const holdings: Holdings = useMemo(
+    () => new Map(rows.map((r) => [r.token.toLowerCase(), Number(r.unitAmount) / 1e8])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rows is rebuilt every render; the key captures it
+    [holdingsKey],
+  );
+  const benchmark: Holdings | undefined = useMemo(() => {
+    const m = baskets.find((b) => b.symbol === "bMAG7");
+    return m?.amounts ? new Map(m.tokens.map((t, i) => [t.toLowerCase(), m.amounts![i]!])) : undefined;
+  }, [baskets]);
+  const sparks = useMemo(
+    () => new Map((history?.stocks ?? []).map((s) => [s.token.toLowerCase(), s.prices])),
+    [history],
+  );
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -322,6 +348,7 @@ export function BasketBuilder({ stocks, baskets = [] }: { stocks: BuilderStock[]
                       <Change label="7d" v={s.return7d} />
                       <Change label="30d" v={s.return30d} />
                     </span>
+                    {sparks.get(s.token.toLowerCase()) && <Sparkline prices={sparks.get(s.token.toLowerCase())!} />}
                     <span className="mt-2 flex items-center justify-between text-xs text-muted">
                       <span>{s.hasPool ? (s.stale ? "Feed paused, pool live" : "Feed and pool live") : "No USDC pool"}</span>
                       {share !== undefined && <span className="num font-medium text-accent-ink">{(share * 100).toFixed(0)}%</span>}
@@ -405,6 +432,8 @@ export function BasketBuilder({ stocks, baskets = [] }: { stocks: BuilderStock[]
               </>
             )}
           </div>
+
+          {history && <BuilderPerformance hist={history} holdings={holdings} benchmark={benchmark} />}
 
           {insights.length > 0 && (
             <div className="rounded-xl border border-line bg-surface p-5" aria-live="polite">
@@ -524,17 +553,15 @@ function buildInsights(rows: Row[], baskets: BuilderBasket[]): Insight[] {
   };
   const r30 = past("return30d");
   const r7 = past("return7d");
-  if (r30 || r7) {
+  if (r7) {
     const mag7 = baskets.find((b) => b.symbol === "bMAG7");
-    const vs =
-      r30 && mag7?.return30d !== undefined
-        ? ` bMAG7 did ${pct(mag7.return30d)} over the same 30 days.`
-        : "";
     out.push({
-      tone: (r30?.ret ?? r7!.ret) >= 0 ? "good" : "warn",
-      title: "If you'd built it earlier:",
-      body: `${r7 ? `${pct(r7.ret)} over 7 days` : ""}${r7 && r30 ? ", " : ""}${r30 ? `${pct(r30.ret)} over 30 days` : ""}.${vs}`,
+      tone: r7.ret >= 0 ? "good" : "warn",
+      title: "Past week:",
+      body: `${pct(r7.ret)}${mag7?.return7d !== undefined ? `, against ${pct(mag7.return7d)} for bMAG7` : ""}. The chart above shows 30 days.`,
     });
+  }
+  if (r30 || r7) {
     if (r30 && rows.length > 1) {
       const contrib = rows.map((r) => ({ r, c: (r.share - r.share / (1 + r.return30d!)) / r30.then }));
       const best = contrib.reduce((a, b) => (b.c > a.c ? b : a));
