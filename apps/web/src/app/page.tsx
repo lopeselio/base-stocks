@@ -1,3 +1,4 @@
+import { HeroPip } from "@/components/HeroPip";
 import Link from "next/link";
 import { BASE_STOCKS_DEPLOYMENTS, BMAG7_MORPHO_MARKET_ID } from "@base-stocks/sdk";
 import { api } from "@/lib/api";
@@ -24,6 +25,8 @@ export default async function Landing() {
     api.stockHistory().catch(() => null),
   ]);
   const mag7 = baskets.find((b) => b.symbol === "bMAG7");
+  const day = new Date().getUTCDay();
+  const closed = day === 6 || day === 0 || (!!weekend && Date.now() / 1000 - weekend.feedsUpdatedAt > 6 * 3600);
   const icon = new Map(stocks.map((s) => [s.contractAddress.toLowerCase(), s.iconUrl]));
   const listed = stocks.length || 498;
   const bmag7 = baskets.find((b) => b.address.toLowerCase() === BASE_STOCKS_DEPLOYMENTS.bMAG7.toLowerCase());
@@ -58,7 +61,8 @@ export default async function Landing() {
 
   return (
     <div className="-mt-10">
-      <section className="pt-14 pb-10 sm:pt-20">
+      <section className="relative pt-14 pb-10 sm:pt-20">
+        <HeroPip closed={closed} />
         <BuiltOnBase />
         <h1 className="mt-6 max-w-[15ch] text-5xl leading-[1.02] font-semibold tracking-[-0.035em] sm:text-7xl">
           Index funds you can mint on a Saturday.
