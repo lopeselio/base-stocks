@@ -23,6 +23,7 @@ export default function Api() {
           [<C key="4">GET /v1/baskets</C>, "Every basket from the factory with value per unit and returns"],
           [<C key="5">GET /v1/baskets/:address</C>, "One basket: holdings, tokens and shares per unit, value, market value, premium"],
           [<C key="6">GET /v1/baskets/:address/history</C>, "Value of one unit every 6 hours over the last 30 days, from Chainlink history"],
+          [<C key="h">GET /v1/history</C>, "30 days of prices for every stock with a feed, on one 6-hour grid (powers the builder chart)"],
           [<C key="7">GET /v1/weekend</C>, "bMAG7's lending price right now: feed vs pool per stock, oracle answer, switch time"],
           [<C key="8">GET /v1/baskets/preview/mag7</C>, "What a Mag7 basket would hold, priced live"],
           [<C key="9">GET /health</C>, "Liveness"],
