@@ -33,6 +33,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
                 <Logo />
                 Punnet
+                <span
+                  title="Punnet is in beta: contracts are unaudited"
+                  className="rounded-full border border-accent px-2 py-0.5 text-[11px] font-medium tracking-normal text-accent-ink"
+                >
+                  Beta
+                </span>
               </Link>
               <nav className="flex items-center gap-5 text-sm text-muted">
                 <Link href="/markets" className="hidden hover:text-ink sm:inline">
@@ -43,6 +49,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 </Link>
                 <Link href="/build" className="hidden hover:text-ink sm:inline">
                   Build a basket
+                </Link>
+                <Link href="/docs" className="hidden hover:text-ink sm:inline">
+                  Docs
                 </Link>
                 <a href="https://github.com/lopeselio/base-stocks" className="hidden hover:text-ink md:inline">
                   GitHub
