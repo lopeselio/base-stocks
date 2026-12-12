@@ -85,6 +85,7 @@ export default async function BasketPage({ params }: { params: Promise<{ address
         {history && (
           <BuilderPerformance
             title="Last 30 days"
+            selfLabel={basket.symbol}
             hist={history}
             holdings={new Map(basket.components.map((c) => [c.token.toLowerCase(), Number(c.unitAmount) / 1e8]))}
             benchmark={
