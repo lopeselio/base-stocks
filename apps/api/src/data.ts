@@ -1,4 +1,4 @@
-import { BaseError, ContractFunctionRevertedError, createPublicClient, http, type Address } from "viem";
+import { BaseError, ContractFunctionRevertedError, createPublicClient, fallback, http, type Address } from "viem";
 import { base } from "viem/chains";
 import {
   BASE_STOCKS_DEPLOYMENTS,
@@ -184,6 +184,12 @@ export function mag7FromBoard(board: BoardRow[]): Mag7Preview {
 
 export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}): DataSource {
   const client = createPublicClient({ chain: base, transport: http(opts.rpcUrl), batch: { multicall: true } });
+  // History walks thousands of feed rounds. Base's public RPC rate-limits shared hosts, so these reads fall back to a
+  // second public endpoint when the first refuses.
+  const historyClient = createPublicClient({
+    chain: base,
+    transport: fallback([http(opts.rpcUrl), http("https://base-rpc.publicnode.com")]),
+  });
   const api = new StocksApi();
 
   /** Every stock with a NAV feed, from the API (falls back to the built-in list). */
@@ -358,16 +364,21 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
    */
   async function roundsOf(feed: Address, ids: bigint[]) {
     const call = (id: bigint) => ({ address: feed, abi: aggregatorV3Abi, functionName: "getRoundData", args: [id] }) as const;
-    const res = await client.multicall({ allowFailure: true, contracts: ids.map(call) });
+    const res = await historyClient.multicall({ allowFailure: true, contracts: ids.map(call) });
     const reverted = (e: unknown) =>
       e instanceof BaseError && !!e.walk((x) => x instanceof ContractFunctionRevertedError);
     for (let attempt = 1; ; attempt++) {
       const retry = res.flatMap((r, i) => (r.status === "failure" && !reverted(r.error) ? [i] : []));
       if (retry.length === 0) break;
       if (attempt > 3) throw new Error(`${retry.length} rounds of ${feed} could not be read`);
-      await new Promise((ok) => setTimeout(ok, 400 * attempt));
-      const again = await client.multicall({ allowFailure: true, contracts: retry.map((i) => call(ids[i]!)) });
-      retry.forEach((i, k) => (res[i] = again[k]!));
+      await new Promise((ok) => setTimeout(ok, 1000 * 2 ** (attempt - 1)));
+      // Smaller each time (25, then 5, then 1 per call), in case the RPC caps the size or gas of one eth_call.
+      const size = [25, 5, 1][attempt - 1]!;
+      for (let k = 0; k < retry.length; k += size) {
+        const part = retry.slice(k, k + size);
+        const again = await historyClient.multicall({ allowFailure: true, contracts: part.map((i) => call(ids[i]!)) });
+        part.forEach((i, j) => (res[i] = again[j]!));
+      }
     }
     return res;
   }
@@ -406,7 +417,7 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     const now = Math.floor(Date.now() / 1000);
     const from = Math.floor((now - 30 * DAY) / step) * step;
     // No catch: if a feed can't be read in full, keep serving the last good history rather than a wrong one.
-    const series = await Promise.all(rows.map((r) => feedRounds(r.feed, from)));
+    const series = await inTurns(rows, 3, (r) => feedRounds(r.feed, from));
     const n = Math.floor((now - from) / step) + 1;
     return {
       from,
@@ -431,7 +442,7 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     const b = await basket(address);
     const now = Math.floor(Date.now() / 1000);
     const since = now - 30 * DAY;
-    const series = await Promise.all(b.components.map((c) => feedRounds(c.feed, since)));
+    const series = await inTurns(b.components, 3, (c) => feedRounds(c.feed, since));
     const step = 6 * 3600;
     const points: { t: number; value: number }[] = [];
     for (let t = since; t <= now; t += step) {
@@ -516,4 +527,19 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     price,
     mag7: async () => mag7FromBoard(await board()),
   };
+}
+
+/** Map with at most `n` calls in flight, keeping order. */
+async function inTurns<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(n, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await fn(items[i]!);
+      }
+    }),
+  );
+  return out;
 }
