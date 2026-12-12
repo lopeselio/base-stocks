@@ -1,4 +1,4 @@
-import { createPublicClient, http, type Address } from "viem";
+import { BaseError, ContractFunctionRevertedError, createPublicClient, http, type Address } from "viem";
 import { base } from "viem/chains";
 import {
   BASE_STOCKS_DEPLOYMENTS,
@@ -352,6 +352,26 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     return { ...out, ...bestPrice(out) };
   });
 
+  /**
+   * getRoundData for many rounds. A read that fails for a reason other than a revert (an RPC hiccup or rate limit) is
+   * retried; if it still fails, this throws, so a gap never becomes an old price carried forward and cached.
+   */
+  async function roundsOf(feed: Address, ids: bigint[]) {
+    const call = (id: bigint) => ({ address: feed, abi: aggregatorV3Abi, functionName: "getRoundData", args: [id] }) as const;
+    const res = await client.multicall({ allowFailure: true, contracts: ids.map(call) });
+    const reverted = (e: unknown) =>
+      e instanceof BaseError && !!e.walk((x) => x instanceof ContractFunctionRevertedError);
+    for (let attempt = 1; ; attempt++) {
+      const retry = res.flatMap((r, i) => (r.status === "failure" && !reverted(r.error) ? [i] : []));
+      if (retry.length === 0) break;
+      if (attempt > 3) throw new Error(`${retry.length} rounds of ${feed} could not be read`);
+      await new Promise((ok) => setTimeout(ok, 400 * attempt));
+      const again = await client.multicall({ allowFailure: true, contracts: retry.map((i) => call(ids[i]!)) });
+      retry.forEach((i, k) => (res[i] = again[k]!));
+    }
+    return res;
+  }
+
   /** Every round of a feed back to `since` (current phase only), oldest first. Multicall in batches. */
   async function feedRounds(feed: Address, since: number) {
     const [roundId] = await client.readContract({ address: feed, abi: aggregatorV3Abi, functionName: "latestRoundData" });
@@ -361,10 +381,7 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     for (let from = agg; from >= 1n; from -= 250n) {
       const ids: bigint[] = [];
       for (let k = 0n; k < 250n && from - k >= 1n; k++) ids.push((phase << 64n) | (from - k));
-      const res = await client.multicall({
-        allowFailure: true,
-        contracts: ids.map((id) => ({ address: feed, abi: aggregatorV3Abi, functionName: "getRoundData", args: [id] }) as const),
-      });
+      const res = await roundsOf(feed, ids);
       let done = false;
       for (const r of res) {
         if (r.status !== "success") continue;
@@ -388,7 +405,8 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     const step = 6 * 3600;
     const now = Math.floor(Date.now() / 1000);
     const from = Math.floor((now - 30 * DAY) / step) * step;
-    const series = await Promise.all(rows.map((r) => feedRounds(r.feed, from).catch(() => [])));
+    // No catch: if a feed can't be read in full, keep serving the last good history rather than a wrong one.
+    const series = await Promise.all(rows.map((r) => feedRounds(r.feed, from)));
     const n = Math.floor((now - from) / step) + 1;
     return {
       from,
@@ -413,7 +431,7 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     const b = await basket(address);
     const now = Math.floor(Date.now() / 1000);
     const since = now - 30 * DAY;
-    const series = await Promise.all(b.components.map((c) => feedRounds(c.feed, since).catch(() => [])));
+    const series = await Promise.all(b.components.map((c) => feedRounds(c.feed, since)));
     const step = 6 * 3600;
     const points: { t: number; value: number }[] = [];
     for (let t = since; t <= now; t += step) {
