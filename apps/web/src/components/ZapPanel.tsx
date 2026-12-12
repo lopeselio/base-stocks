@@ -19,6 +19,9 @@ const DEADLINE_SECONDS = 20 * 60;
  * Buy or sell a basket with USDC in one transaction through BasketZap, which routes each component
  * through its Aerodrome USDC pool and mints or redeems in-kind. Needs one approval the first time.
  */
+/** Caller for quotes before a wallet connects. quoteMint/quoteRedeem never move the caller's funds. */
+const QUOTE_ACCOUNT = "0x000000000000000000000000000000000000dEaD" as const;
+
 export function ZapPanel({
   zap,
   basket,
@@ -44,8 +47,10 @@ export function ZapPanel({
     }
   }, [input]);
 
-  // Quotes run the real swaps in an eth_call and revert with the result: no wallet needed.
+  // Quotes run the real swaps in an eth_call and revert with the result: no wallet needed. wagmi only runs a
+  // simulation that has an account, so a visitor who hasn't signed in quotes from a placeholder address.
   const quote = useSimulateContract({
+    account: address ?? QUOTE_ACCOUNT,
     address: zap,
     abi: basketZapAbi,
     functionName: mode === "buy" ? "quoteMint" : "quoteRedeem",
