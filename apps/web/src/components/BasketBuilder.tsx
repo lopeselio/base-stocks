@@ -7,6 +7,16 @@ import { useConnection, useWaitForTransactionReceipt, useWriteContract } from "w
 import { BASE_STOCKS_DEPLOYMENTS, basketFactoryAbi } from "@base-stocks/sdk";
 import { num, usd } from "@/lib/format";
 
+interface Draft {
+  ok: true;
+  name: string;
+  symbol: string;
+  summary: string;
+  picks: { symbol: string; token: Address; weight: number; reason: string }[];
+}
+
+const EXAMPLES = ["Chips and the clouds that rent them", "Companies with bitcoin on the balance sheet", "Mag7 without Tesla, tilted to NVIDIA"];
+
 export interface BuilderStock {
   symbol: string;
   token: Address;
@@ -29,6 +39,38 @@ export function BasketBuilder({ stocks }: { stocks: BuilderStock[] }) {
   const [name, setName] = useState("");
   const [symbol, setSymbol] = useState("");
   const { address } = useConnection();
+  const [idea, setIdea] = useState("");
+  const [drafting, setDrafting] = useState(false);
+  const [draft, setDraft] = useState<Draft | undefined>();
+  const [draftError, setDraftError] = useState<string | undefined>();
+
+  async function describe(e: React.FormEvent) {
+    e.preventDefault();
+    if (!idea.trim() || drafting) return;
+    setDrafting(true);
+    setDraftError(undefined);
+    try {
+      const res = await fetch("/api/draft", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ prompt: idea }),
+      });
+      const d = (await res.json()) as Draft | { ok: false; message: string };
+      if (!d.ok) {
+        setDraftError(d.message);
+        return;
+      }
+      setDraft(d);
+      setWeights(Object.fromEntries(d.picks.map((p) => [p.token, p.weight])));
+      setName(d.name);
+      setSymbol(d.symbol);
+      reset();
+    } catch {
+      setDraftError("The draft didn't come through. Try again, or pick stocks by hand.");
+    } finally {
+      setDrafting(false);
+    }
+  }
 
   const chosen = stocks.filter((s) => (weights[s.token] ?? 0) > 0);
   const totalWeight = chosen.reduce((a, s) => a + weights[s.token]!, 0);
@@ -85,6 +127,69 @@ export function BasketBuilder({ stocks }: { stocks: BuilderStock[] }) {
   else if (busy) label = receipt.isLoading ? "Confirming…" : "Check your wallet…";
 
   return (
+    <div className="space-y-6">
+    <form onSubmit={describe} className="rounded-xl border border-line bg-surface p-5">
+      <label htmlFor="idea" className="font-medium">
+        Describe your basket
+      </label>
+      <p className="mt-1 text-sm text-muted">
+        Say what you want to own in plain words. Claude drafts the stocks and weights from the stocks below that can be
+        bought with USDC, and fills in the builder. You can change anything before you create it.
+      </p>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <input
+          id="idea"
+          value={idea}
+          maxLength={300}
+          onChange={(e) => setIdea(e.target.value)}
+          placeholder="Chips and the clouds that rent them, tilted to NVIDIA"
+          className="flex-1 rounded-lg border border-line bg-bg px-3 py-2 outline-none focus:border-accent"
+        />
+        <button
+          type="submit"
+          disabled={drafting || idea.trim().length < 3}
+          className="rounded-lg bg-accent px-4 py-2 font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+        >
+          {drafting ? "Drafting…" : "Draft basket"}
+        </button>
+      </div>
+      {!draft && !drafting && (
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
+          {EXAMPLES.map((x) => (
+            <button
+              key={x}
+              type="button"
+              onClick={() => setIdea(x)}
+              className="rounded-full border border-line px-3 py-1 text-muted hover:border-accent hover:text-ink"
+            >
+              {x}
+            </button>
+          ))}
+        </div>
+      )}
+      {draftError && <p className="mt-3 text-sm text-warn">{draftError}</p>}
+      {draft && (
+        <div className="mt-4 border-t border-line pt-4 text-sm">
+          <p>
+            <span className="font-medium">
+              {draft.name} ({draft.symbol})
+            </span>{" "}
+            <span className="text-muted">{draft.summary}</span>
+          </p>
+          <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+            {draft.picks.map((p) => (
+              <li key={p.token}>
+                <span className="num font-medium">
+                  {p.symbol.replace(/c$/, "")} ×{p.weight}
+                </span>{" "}
+                <span className="text-muted">{p.reason}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-muted">AI draft, not advice. Check the weights below before you create it.</p>
+        </div>
+      )}
+    </form>
     <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full min-w-[520px] text-sm">
@@ -202,6 +307,7 @@ export function BasketBuilder({ stocks }: { stocks: BuilderStock[] }) {
           have USDC pools can be bought with USDC through BasketZap. Creating a basket costs gas only.
         </p>
       </aside>
+    </div>
     </div>
   );
 }
