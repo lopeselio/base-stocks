@@ -75,3 +75,11 @@ body {
   color-scheme: light dark;
   accent-color: var(--accent);
 }
+
+/* Pip, the mascot: a gentle bob while it thinks. */
+@keyframes pip-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(-3deg); }
+}
+.pip-bob { animation: pip-bob 0.9s ease-in-out infinite; transform-origin: 50% 90%; }
+@media (prefers-reduced-motion: reduce) { .pip-bob { animation: none; } }

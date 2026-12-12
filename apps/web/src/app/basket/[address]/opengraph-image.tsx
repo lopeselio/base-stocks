@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { isAddress, type Address } from "viem";
 import { api } from "@/lib/api";
 import { OG_SIZE, OgMark } from "@/components/OgParts";
+import { stockIcons } from "@/lib/icons";
 
 export const alt = "A Punnet stock basket on Base";
 export const size = OG_SIZE;
@@ -14,7 +15,8 @@ const tone = (f?: number) => (f === undefined ? "#5b616e" : f >= 0 ? "#0b7f4f" :
 export default async function Image({ params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
   const b = isAddress(address) ? await api.basket(address as Address).catch(() => null) : null;
-  const holdings = b ? b.components.map((c) => c.symbol.replace(/c$/, "")) : [];
+  const icons = await stockIcons();
+  const holdings = b ? b.components.map((c) => ({ s: c.symbol.replace(/c$/, ""), icon: icons.get(c.token.toLowerCase()) })) : [];
   return new ImageResponse(
     (
       <div
@@ -45,10 +47,24 @@ export default async function Image({ params }: { params: Promise<{ address: str
         <div style={{ display: "flex", gap: 12, marginTop: "auto", flexWrap: "wrap" }}>
           {holdings.map((h) => (
             <span
-              key={h}
-              style={{ fontSize: 24, padding: "8px 18px", borderRadius: 999, background: "#eef0f3", fontWeight: 600 }}
+              key={h.s}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                fontSize: 24,
+                padding: "6px 18px 6px 6px",
+                borderRadius: 999,
+                background: "#eef0f3",
+                fontWeight: 600,
+              }}
             >
-              {h}
+              {h.icon ? (
+                <img src={h.icon} width={34} height={34} alt="" style={{ borderRadius: 999, background: "#fff" }} />
+              ) : (
+                <span style={{ width: 34, height: 34 }} />
+              )}
+              {h.s}
             </span>
           ))}
         </div>

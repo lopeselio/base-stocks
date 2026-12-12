@@ -5,11 +5,13 @@ import { erc20Abi, parseUnits, type Address } from "viem";
 import { useConnection, useReadContracts, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { stockBasketAbi } from "@base-stocks/sdk";
 import { num } from "@/lib/format";
+import { StockLogo } from "@/components/StockLogo";
 
 interface Component {
   token: Address;
   symbol: string;
   unitAmount: string;
+  icon?: string;
 }
 
 const UNIT = 10n ** 18n;
@@ -154,7 +156,10 @@ export function TradePanel({
         <div className="text-xs text-muted">{mode === "mint" ? "You deposit" : "You receive"}</div>
         {components.map((c, i) => (
           <div key={c.token} className="flex justify-between">
-            <span>{c.symbol}</span>
+            <span className="flex items-center gap-2">
+              <StockLogo src={c.icon} symbol={c.symbol} size={18} />
+              {c.symbol}
+            </span>
             <span className={`num ${mode === "mint" && address && bal(i) < required[i]! ? "text-warn" : ""}`}>
               {num(Number(required[i]) / 1e8, 8)}
             </span>

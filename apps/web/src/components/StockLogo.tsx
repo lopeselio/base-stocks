@@ -1,11 +1,4 @@
 /* eslint-disable @next/next/no-img-element -- remote Coinbase icons, no optimisation needed at 20–28px */
-import { api } from "@/lib/api";
-
-/** Coinbase's company logos, keyed by lowercase token address. Empty if the listing is unavailable. */
-export async function stockIcons(): Promise<Map<string, string>> {
-  const stocks = await api.stocks().catch(() => []);
-  return new Map(stocks.filter((s) => s.iconUrl).map((s) => [s.contractAddress.toLowerCase(), s.iconUrl!]));
-}
 
 /** One company logo; falls back to the ticker's first letter. */
 export function StockLogo({ src, symbol, size = 24 }: { src?: string; symbol: string; size?: number }) {

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { basescan, compactUsd, num, usd } from "@/lib/format";
+import { StockLogo } from "@/components/StockLogo";
 
 interface Row {
   symbol: string;
@@ -10,6 +11,7 @@ interface Row {
   multiplier: number;
   navPrice?: number;
   supply: number;
+  iconUrl?: string;
 }
 
 export function StockSearch({ stocks }: { stocks: Row[] }) {
@@ -43,10 +45,15 @@ export function StockSearch({ stocks }: { stocks: Row[] }) {
             {rows.map((r) => (
               <tr key={r.contractAddress} className="border-b border-line last:border-0">
                 <td className="px-5 py-3">
-                  <a href={basescan(r.contractAddress)} className="font-medium hover:text-accent-ink">
-                    {r.symbol}
-                  </a>
-                  <div className="text-xs text-muted">{r.name}</div>
+                  <div className="flex items-center gap-3">
+                    <StockLogo src={r.iconUrl} symbol={r.symbol} size={28} />
+                    <div>
+                      <a href={basescan(r.contractAddress)} className="font-medium hover:text-accent-ink">
+                        {r.symbol}
+                      </a>
+                      <div className="text-xs text-muted">{r.name}</div>
+                    </div>
+                  </div>
                 </td>
                 <td className="num px-5 py-3 text-right">{r.navPrice ? usd(r.navPrice) : "—"}</td>
                 <td className="num px-5 py-3 text-right">{num(r.multiplier, 6)}</td>
