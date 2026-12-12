@@ -7,6 +7,9 @@ import { basescan, num, pct, short, usd } from "@/lib/format";
 import { TradePanel } from "@/components/TradePanel";
 import { ZapPanel } from "@/components/ZapPanel";
 import { BASE_STOCKS_DEPLOYMENTS } from "@base-stocks/sdk";
+import { ExplainBasket } from "@/components/ExplainBasket";
+import { HistoryChart } from "@/components/HistoryChart";
+import { WeekendPanel } from "@/components/WeekendPanel";
 
 /** BasketZap (buy/sell baskets with USDC). Override with NEXT_PUBLIC_BASKET_ZAP, e.g. on a local fork. */
 const ZAP = (process.env.NEXT_PUBLIC_BASKET_ZAP || BASE_STOCKS_DEPLOYMENTS.basketZap) as Address;
@@ -16,9 +19,12 @@ export const revalidate = 30;
 export default async function BasketPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
   if (!isAddress(address)) notFound();
-  const [basket, restricted] = await Promise.all([
+  const isMag7 = address.toLowerCase() === BASE_STOCKS_DEPLOYMENTS.bMAG7.toLowerCase();
+  const [basket, restricted, history, weekend] = await Promise.all([
     api.basket(address as Address).catch(() => null),
     isTradingRestricted(),
+    api.history(address as Address).catch(() => null),
+    isMag7 ? api.weekend().catch(() => null) : Promise.resolve(null),
   ]);
   if (!basket) notFound();
 
@@ -60,6 +66,9 @@ export default async function BasketPage({ params }: { params: Promise<{ address
             <Stat label="Units outstanding" value={num(Number(basket.totalSupply) / 1e18, 4)} />
             <Stat label="Basket value" value={usd((nav * Number(basket.totalSupply)) / 1e18)} />
           </div>
+          <div className="mt-5">
+            <ExplainBasket address={basket.address} />
+          </div>
           {!basket.navFresh && (
             <p className="mt-3 text-sm text-warn">
               One or more price feeds are stale (markets closed?). NAV is Friday&apos;s close; the market value above
@@ -67,6 +76,8 @@ export default async function BasketPage({ params }: { params: Promise<{ address
             </p>
           )}
         </div>
+
+        {history && <HistoryChart h={history} />}
 
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full min-w-[520px] text-sm">
@@ -96,6 +107,12 @@ export default async function BasketPage({ params }: { params: Promise<{ address
           Shares per unit grow when dividends are reinvested, because each stock token&apos;s multiplier rises. The
           basket never needs rebalancing.
         </p>
+        {weekend && (
+          <div>
+            <h2 className="mb-3 text-xl font-semibold tracking-tight">Lending price, right now</h2>
+            <WeekendPanel w={weekend} />
+          </div>
+        )}
       </div>
 
       <div className="space-y-4">

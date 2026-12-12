@@ -10,9 +10,10 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "base-stocks · onchain stock baskets",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://base-stocks-web.vercel.app"),
+  title: { default: "Punnet · stock baskets on Base", template: "%s · Punnet" },
   description:
-    "Open-source baskets of Coinbase tokenized stocks (B20) on Base. In-kind mint and redeem, dividends compound via multipliers.",
+    "Baskets of Coinbase tokenized stocks on Base. Buy one with USDC, borrow against it on weekends, describe your own and deploy it. Open source.",
 };
 
 export const viewport: Viewport = {
@@ -31,7 +32,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
               <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
                 <Logo />
-                base-stocks
+                Punnet
               </Link>
               <nav className="flex items-center gap-5 text-sm text-muted">
                 <Link href="/markets" className="hidden hover:text-ink sm:inline">
@@ -66,7 +67,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               </p>
             </div>
             <p>
-              Open-source demo built for Base Stocks Maxxing. Not affiliated with Coinbase or Base. Not financial
+              Punnet is open source (github.com/lopeselio/base-stocks) and was built for Base Stocks Maxxing. Not affiliated with Coinbase or Base. Not financial
               advice. Coinbase Tokenized Stocks are not available to US persons, and trading is disabled for US
               visitors. Prices are Chainlink total-return values that hold their last value when markets are closed.
             </p>

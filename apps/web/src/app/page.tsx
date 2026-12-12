@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { basescan, short, usd } from "@/lib/format";
 import { Change } from "@/components/Change";
 import { StockLogo } from "@/components/StockLogo";
+import { WeekendPanel } from "@/components/WeekendPanel";
 import { BuiltOnBase } from "@/components/Brand";
 import { InView } from "@/components/landing/InView";
 import { WeekChart } from "@/components/landing/WeekChart";
@@ -15,10 +16,11 @@ export const dynamic = "force-dynamic";
 const GITHUB = "https://github.com/lopeselio/base-stocks";
 
 export default async function Landing() {
-  const [board, baskets, stocks] = await Promise.all([
+  const [board, baskets, stocks, weekend] = await Promise.all([
     api.board().catch(() => []),
     api.baskets().catch(() => []),
     api.stocks().catch(() => []),
+    api.weekend().catch(() => null),
   ]);
   const icon = new Map(stocks.map((s) => [s.contractAddress.toLowerCase(), s.iconUrl]));
   const listed = stocks.length || 498;
@@ -116,11 +118,17 @@ export default async function Landing() {
         <p className="mt-2 text-xs text-white/60">Illustration of one trading week.</p>
       </section>
 
+      {weekend && (
+        <section className="mt-10">
+          <WeekendPanel w={weekend} />
+        </section>
+      )}
+
       <section className="py-20 sm:py-28">
         <p className="max-w-[46ch] text-2xl leading-snug font-medium tracking-tight sm:text-3xl">
           Base lists {listed} Coinbase stocks. Only {board.length || 14} have a Chainlink price, and every one of those
           holds Friday&apos;s value until Sunday night. Lenders, index funds and AI agents all need a price they can trust at any hour.
-          base-stocks provides one, along with the contracts that depend on it.
+          Punnet provides one, along with the contracts that depend on it.
         </p>
         <div className="mt-14">
           <p className="text-sm text-muted">Built on</p>

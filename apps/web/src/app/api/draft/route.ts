@@ -1,4 +1,4 @@
-import { anthropic } from "@ai-sdk/anthropic";
+import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { api } from "@/lib/api";
@@ -89,11 +89,13 @@ export async function POST(req: Request) {
     const ask = () =>
       generateText({
         model: anthropic(MODEL),
+      // No thinking: short factual output, and thinking tokens would eat the output budget.
+      providerOptions: { anthropic: { thinking: { type: "disabled" }, effort: "low" } satisfies AnthropicLanguageModelOptions },
         maxOutputTokens: 900,
         abortSignal: AbortSignal.timeout(30_000),
         output: Output.object({ schema }),
         system:
-          "You draft stock baskets for base-stocks, an app on Base where a basket is one token holding tokenized stocks. " +
+          "You draft stock baskets for Punnet, an app on Base where a basket is one token holding tokenized stocks. " +
           "Pick 2 to 8 stocks ONLY from the list given, with relative weights by value. Match the person's idea and any " +
           "tilt they ask for. If the idea needs stocks that aren't listed, use the closest listed ones and say so in the " +
           "summary; if nothing listed fits, or the request isn't a basket idea, set possible to false and explain in " +
