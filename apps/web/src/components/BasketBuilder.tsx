@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { parseEventLogs, type Address } from "viem";
-import { useConnection, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
+import { useConnection, usePublicClient, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
+import { gasWithHeadroom } from "@/lib/gas";
 import { BASE_STOCKS_DEPLOYMENTS, basketFactoryAbi } from "@base-stocks/sdk";
 import { num, pct, usd } from "@/lib/format";
 import { StockLogo } from "@/components/StockLogo";
@@ -100,6 +101,7 @@ export function BasketBuilder({
   const [draftError, setDraftError] = useState<string | undefined>();
 
   const { writeContract, data: hash, isPending, error, reset } = useWriteContract();
+  const client = usePublicClient();
   const receipt = useWaitForTransactionReceipt({ hash });
   const created = useMemo(() => {
     if (!receipt.data) return undefined;
@@ -224,12 +226,12 @@ export function BasketBuilder({
     setSymbol(("b" + t.map((x) => x[0]).join("")).slice(0, 9).toUpperCase().replace(/^B/, "b"));
   }
 
-  function create() {
+  async function create() {
     reset();
-    writeContract({
+    const request = {
       address: BASE_STOCKS_DEPLOYMENTS.basketFactory,
       abi: basketFactoryAbi,
-      functionName: "createBasket",
+      functionName: "createBasket" as const,
       args: [
         name.trim(),
         sym,
@@ -237,8 +239,10 @@ export function BasketBuilder({
         rows.map((r) => r.unitAmount),
         rows.map((r) => r.feed),
         MAX_PRICE_AGE,
-      ],
-    });
+      ] as const,
+    };
+    const gas = address ? await gasWithHeadroom(client, address, request) : undefined;
+    writeContract({ ...request, gas });
   }
 
   const busy = isPending || receipt.isLoading;

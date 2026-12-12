@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { erc20Abi, parseUnits, type Address } from "viem";
 import {
   useConnection,
+  usePublicClient,
   useReadContracts,
   useSimulateContract,
   useWaitForTransactionReceipt,
@@ -12,6 +13,7 @@ import {
 import { USDC, basketZapAbi, withSlippage } from "@base-stocks/sdk";
 import { num, usd } from "@/lib/format";
 import { StockLogo } from "@/components/StockLogo";
+import { gasWithHeadroom } from "@/lib/gas";
 
 /** One stock in the basket, for the cost breakdown. Prices in USD per token. */
 export interface ZapPart {
@@ -109,8 +111,10 @@ export function ZapPanel({
   const [usdcBal = 0n, usdcAllowance = 0n, basketBal = 0n, basketAllowance = 0n] = (reads.data ?? []) as bigint[];
 
   const { writeContract, data: hash, isPending, error, reset } = useWriteContract();
+  const client = usePublicClient();
+  const [estimating, setEstimating] = useState(false);
   const receipt = useWaitForTransactionReceipt({ hash });
-  const busy = isPending || receipt.isLoading;
+  const busy = isPending || receipt.isLoading || estimating;
   const { refetch } = reads;
   useEffect(() => {
     if (receipt.isSuccess) void refetch();
@@ -119,7 +123,7 @@ export function ZapPanel({
   const needsApproval = limit !== undefined && (mode === "buy" ? usdcAllowance < limit : basketAllowance < units);
   const short = mode === "buy" ? limit !== undefined && usdcBal < limit : basketBal < units;
 
-  function act() {
+  async function act() {
     if (!address || units === 0n || limit === undefined) return;
     reset();
     if (needsApproval) {
@@ -141,21 +145,16 @@ export function ZapPanel({
       return;
     }
     const deadline = BigInt(Math.floor(Date.now() / 1000) + DEADLINE_SECONDS);
-    writeContract(
-      mode === "buy"
-        ? {
-            address: zap,
-            abi: basketZapAbi,
-            functionName: "mintWithUsdc",
-            args: [basket, units, limit, address, pools, deadline],
-          }
-        : {
-            address: zap,
-            abi: basketZapAbi,
-            functionName: "redeemToUsdc",
-            args: [basket, units, limit, address, pools, deadline],
-          },
-    );
+    const request = {
+      address: zap,
+      abi: basketZapAbi,
+      functionName: mode === "buy" ? ("mintWithUsdc" as const) : ("redeemToUsdc" as const),
+      args: [basket, units, limit, address, pools, deadline] as const,
+    };
+    setEstimating(true);
+    const gas = await gasWithHeadroom(client, address, request);
+    setEstimating(false);
+    writeContract({ ...request, gas });
   }
 
   const quotedUsd = quoted === undefined ? undefined : Number(quoted) / 1e6;
