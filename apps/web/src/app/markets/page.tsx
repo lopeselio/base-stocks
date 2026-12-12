@@ -3,17 +3,20 @@ import { api } from "@/lib/api";
 import { ago, basescan, num, usd } from "@/lib/format";
 import { Change } from "@/components/Change";
 import { isBackfilled, themeOf } from "@/lib/themes";
-import { LogoStack, StockLogo } from "@/components/StockLogo";
+import { StockLogo } from "@/components/StockLogo";
 import { stockIcons } from "@/lib/icons";
+import { statsOf, valueSeries } from "@/lib/perf";
+import { BasketLeaderboard } from "@/components/BasketLeaderboard";
 
 export const dynamic = "force-dynamic";
 
 export default async function Markets() {
-  const [board, preview, deployed, icons] = await Promise.all([
+  const [board, preview, deployed, icons, history] = await Promise.all([
     api.board(),
     api.mag7(),
     api.baskets().catch(() => []),
     stockIcons(),
+    api.stockHistory().catch(() => null),
   ]);
 
   return (
@@ -28,56 +31,40 @@ export default async function Markets() {
 
       <section className="space-y-4">
         <div className="flex items-end justify-between gap-4">
-          <h2 className="text-xl font-semibold">Baskets</h2>
+          <h2 className="text-xl font-semibold">Basket leaderboard</h2>
           {deployed.length === 0 && <span className="text-sm text-muted">Preview, not yet deployed</span>}
         </div>
 
         {deployed.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {deployed.map((b) => (
-              <Link
-                key={b.address}
-                href={`/basket/${b.address}`}
-                className="rounded-xl border border-line bg-surface p-5 hover:border-accent"
-              >
-                <div className="flex items-baseline justify-between">
-                  <span className="font-semibold">{b.symbol}</span>
-                  <span className="num text-lg">{usd(b.navPerUnit)}</span>
-                </div>
-                <div className="mt-2 flex items-center gap-3">
-                  <LogoStack
-                    size={22}
-                    items={b.components.map((c) => ({ symbol: c.symbol, src: icons.get(c.token.toLowerCase()) }))}
-                  />
-                  <p className="text-sm text-muted">
-                    {b.name} · {b.components.map((c) => c.symbol.replace(/c$/, "")).join(" ")}
-                  </p>
-                </div>
-                {themeOf(b.address) && (
-                  <p className="mt-3 text-sm leading-relaxed">{themeOf(b.address)!.description}</p>
-                )}
-                <div className="mt-4 flex gap-6 text-sm">
-                  <span>
-                    <span className="text-muted">7 days </span>
-                    <Change value={b.return7d} />
-                  </span>
-                  <span>
-                    <span className="text-muted">30 days </span>
-                    <Change value={b.return30d} />
-                  </span>
-                </div>
-                {isBackfilled(themeOf(b.address), 30) && (
-                  <p className="mt-2 text-xs text-muted">
-                    Launched {themeOf(b.address)!.launched}. Returns before launch are calculated from its stocks.
-                  </p>
-                )}
-                <p className="mt-3 text-xs text-muted">
-                  {num(Number(b.totalSupply) / 1e18, 2)} units outstanding ·{" "}
-                  {b.navFresh ? "all feeds fresh" : "some feeds stale (market closed?)"}
-                </p>
-              </Link>
-            ))}
-          </div>
+          <BasketLeaderboard
+            items={deployed.map((b) => {
+              const theme = themeOf(b.address);
+              const series = history
+                ? valueSeries(history, new Map(b.components.map((c) => [c.token.toLowerCase(), Number(c.unitAmount) / 1e8])))
+                : undefined;
+              const st = series ? statsOf(series) : undefined;
+              return {
+                address: b.address,
+                symbol: b.symbol,
+                name: b.name,
+                nav: b.navPerUnit,
+                logos: b.components.map((c) => ({ symbol: c.symbol, src: icons.get(c.token.toLowerCase()) })),
+                tickers: b.components.map((c) => c.symbol.replace(/c$/, "")).join(" "),
+                description: theme?.description,
+                note: isBackfilled(theme, 30)
+                  ? `Launched ${theme!.launched}. Returns before launch are calculated from its stocks.`
+                  : undefined,
+                r7: b.return7d,
+                r30: b.return30d,
+                units: Number(b.totalSupply) / 1e18,
+                fresh: b.navFresh,
+                spark: series?.v.filter((_, i) => i % 2 === 0).map((x) => Number(x.toFixed(3))),
+                vol: st?.vol,
+                drawdown: st?.drawdown,
+                official: !!theme,
+              };
+            })}
+          />
         ) : (
           <div className="rounded-xl border border-line bg-surface">
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line p-5">
