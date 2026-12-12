@@ -106,6 +106,7 @@ export default async function BasketPage({ params }: { params: Promise<{ address
                 <th className="px-5 py-3 font-medium">Component</th>
                 <th className="px-5 py-3 text-right font-medium">Tokens / unit</th>
                 <th className="px-5 py-3 text-right font-medium">Shares / unit</th>
+                <th className="px-5 py-3 text-right font-medium">Extra shares</th>
               </tr>
             </thead>
             <tbody>
@@ -119,14 +120,26 @@ export default async function BasketPage({ params }: { params: Promise<{ address
                   </td>
                   <td className="num px-5 py-3 text-right">{num(Number(c.unitAmount) / 1e8, 8)}</td>
                   <td className="num px-5 py-3 text-right">{num(Number(c.sharesPerUnit) / 1e8, 8)}</td>
+                  <td className="num px-5 py-3 text-right text-xs">
+                    <Extra tokens={Number(c.unitAmount)} shares={Number(c.sharesPerUnit)} />
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p className="text-sm text-muted">
-          Shares per unit grow when dividends are reinvested, because each stock token&apos;s multiplier rises. The
-          basket never needs rebalancing.
+          Shares per unit grow when dividends are reinvested, because each stock token&apos;s multiplier rises.{" "}
+          {(() => {
+            const added = basket.components.reduce((a, c) => {
+              const m = Number(c.sharesPerUnit) / Number(c.unitAmount);
+              const price = board.find((r) => r.token.toLowerCase() === c.token.toLowerCase())?.price ?? 0;
+              return m > 1 && m < 1.5 ? a + (Number(c.unitAmount) / 1e8) * price * (1 - 1 / m) : a;
+            }, 0);
+            return added > 0
+              ? `Reinvested dividends account for ${usd(added)} of each unit's ${usd(nav)}, with no one rebalancing.`
+              : "The basket never needs rebalancing.";
+          })()}
         </p>
         {weekend && (
           <div>
@@ -182,4 +195,12 @@ function Stat({ label, value }: { label: string; value: string }) {
       <div className="num text-xl font-semibold">{value}</div>
     </div>
   );
+}
+
+/** Shares above one per token: reinvested dividends, or a split when the multiplier is large. */
+function Extra({ tokens, shares }: { tokens: number; shares: number }) {
+  const m = shares / tokens;
+  if (!Number.isFinite(m) || m <= 1.000001) return <span className="text-muted">–</span>;
+  if (m >= 1.5) return <span className="text-muted">{Math.round(m)}:1 split</span>;
+  return <span className="text-good">+{((m - 1) * 100).toFixed(2)}% dividends</span>;
 }
