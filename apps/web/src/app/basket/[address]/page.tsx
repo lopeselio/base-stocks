@@ -8,7 +8,7 @@ import { TradePanel } from "@/components/TradePanel";
 import { ZapPanel } from "@/components/ZapPanel";
 import { BASE_STOCKS_DEPLOYMENTS } from "@base-stocks/sdk";
 import { ExplainBasket } from "@/components/ExplainBasket";
-import { HistoryChart } from "@/components/HistoryChart";
+import { BuilderPerformance } from "@/components/BuilderPerformance";
 import { WeekendPanel } from "@/components/WeekendPanel";
 import { StockLogo } from "@/components/StockLogo";
 import { stockIcons } from "@/lib/icons";
@@ -22,13 +22,14 @@ export default async function BasketPage({ params }: { params: Promise<{ address
   const { address } = await params;
   if (!isAddress(address)) notFound();
   const isMag7 = address.toLowerCase() === BASE_STOCKS_DEPLOYMENTS.bMAG7.toLowerCase();
-  const [basket, restricted, history, weekend, icons, board] = await Promise.all([
+  const [basket, restricted, history, weekend, icons, board, mag7] = await Promise.all([
     api.basket(address as Address).catch(() => null),
     isTradingRestricted(),
-    api.history(address as Address).catch(() => null),
+    api.stockHistory().catch(() => null),
     isMag7 ? api.weekend().catch(() => null) : Promise.resolve(null),
     stockIcons(),
     api.board().catch(() => []),
+    isMag7 ? Promise.resolve(null) : api.basket(BASE_STOCKS_DEPLOYMENTS.bMAG7).catch(() => null),
   ]);
   if (!basket) notFound();
 
@@ -81,7 +82,21 @@ export default async function BasketPage({ params }: { params: Promise<{ address
           )}
         </div>
 
-        {history && <HistoryChart h={history} />}
+        {history && (
+          <BuilderPerformance
+            title="Last 30 days"
+            hist={history}
+            holdings={new Map(basket.components.map((c) => [c.token.toLowerCase(), Number(c.unitAmount) / 1e8]))}
+            benchmark={
+              mag7 ? new Map(mag7.components.map((c) => [c.token.toLowerCase(), Number(c.unitAmount) / 1e8])) : undefined
+            }
+            labels={
+              new Map(
+                basket.components.map((c) => [c.token.toLowerCase(), { symbol: c.symbol, icon: icons.get(c.token.toLowerCase()) }]),
+              )
+            }
+          />
+        )}
 
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full min-w-[520px] text-sm">

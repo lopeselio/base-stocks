@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { StockHistoryJson } from "@/lib/api";
 import { pct } from "@/lib/format";
+import { StockLogo } from "@/components/StockLogo";
 
 /** Holdings as token amounts per unit, keyed by lowercase token address. */
 export type Holdings = Map<string, number>;
@@ -102,11 +103,16 @@ export function BuilderPerformance({
   holdings,
   benchmark,
   benchmarkLabel = "bMAG7",
+  labels,
+  title,
 }: {
   hist: StockHistoryJson;
   holdings: Holdings;
   benchmark?: Holdings;
   benchmarkLabel?: string;
+  /** When given, shows how much each holding added or took away. Keyed by lowercase token. */
+  labels?: Map<string, { symbol: string; icon?: string }>;
+  title?: string;
 }) {
   const [hover, setHover] = useState<number | undefined>();
   const mine = useMemo(() => valueSeries(hist, holdings), [hist, holdings]);
@@ -154,7 +160,7 @@ export function BuilderPerformance({
   return (
     <div className="rounded-xl border border-line bg-surface p-5">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-semibold">Last {Math.round((t1 - t0) / 86400)} days</h2>
+        <h2 className="font-semibold">{title ?? `Last ${Math.round((t1 - t0) / 86400)} days`}</h2>
         <span className="text-xs text-muted">{day(mine.t[hi]!)}</span>
       </div>
       <div className="mt-1 flex flex-wrap gap-x-4 text-sm">
@@ -197,9 +203,62 @@ export function BuilderPerformance({
         <Stat label="Volatility, yearly" mine={sMine.vol} bench={sBench?.vol} plain />
         <Stat label="Worst day" mine={sMine.worst} bench={sBench?.worst} lowerIsWorse />
       </dl>
+      {labels && <Contributions hist={hist} holdings={holdings} start={start} labels={labels} />}
       <p className="mt-3 text-xs text-muted">
         Chainlink prices every 6 hours, valued at the holdings above. Past moves don&apos;t predict future ones.
       </p>
+    </div>
+  );
+}
+
+/** How many percentage points each holding added to or took from the return since `start`. */
+function Contributions({
+  hist,
+  holdings,
+  start,
+  labels,
+}: {
+  hist: StockHistoryJson;
+  holdings: Holdings;
+  start: number;
+  labels: Map<string, { symbol: string; icon?: string }>;
+}) {
+  const j0 = Math.round((start - hist.from) / hist.step);
+  const cols = hist.stocks.filter((s) => holdings.has(s.token.toLowerCase()));
+  const v0 = cols.reduce((a, c) => a + holdings.get(c.token.toLowerCase())! * (c.prices[j0] ?? 0), 0);
+  if (!v0) return null;
+  const items = cols
+    .map((c) => {
+      const amt = holdings.get(c.token.toLowerCase())!;
+      const p0 = c.prices[j0] ?? 0;
+      const p1 = c.prices[c.prices.length - 1] ?? p0;
+      return { key: c.token.toLowerCase(), c: (amt * (p1 - p0)) / v0 };
+    })
+    .sort((a, b) => b.c - a.c);
+  const max = Math.max(...items.map((i) => Math.abs(i.c))) || 1;
+  return (
+    <div className="mt-4">
+      <h3 className="text-sm font-medium">What moved it</h3>
+      <ul className="mt-2 space-y-1.5 text-xs">
+        {items.map((i) => {
+          const l = labels.get(i.key);
+          return (
+            <li key={i.key} className="grid grid-cols-[72px_1fr_56px] items-center gap-2">
+              <span className="flex items-center gap-1.5">
+                <StockLogo src={l?.icon} symbol={l?.symbol ?? "?"} size={16} />
+                {(l?.symbol ?? "").replace(/c$/, "")}
+              </span>
+              <span className="relative h-2 rounded bg-tint">
+                <span
+                  className={`absolute top-0 h-2 rounded ${i.c >= 0 ? "left-1/2 bg-good" : "right-1/2 bg-bad"}`}
+                  style={{ width: `${(Math.abs(i.c) / max) * 50}%` }}
+                />
+              </span>
+              <span className={`num text-right ${i.c >= 0 ? "text-good" : "text-bad"}`}>{pct(i.c)}</span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

@@ -433,7 +433,14 @@ export function BasketBuilder({
             )}
           </div>
 
-          {history && <BuilderPerformance hist={history} holdings={holdings} benchmark={benchmark} />}
+          {history && (
+            <BuilderPerformance
+              hist={history}
+              holdings={holdings}
+              benchmark={benchmark}
+              labels={new Map(rows.map((r) => [r.token.toLowerCase(), { symbol: r.symbol, icon: r.icon }]))}
+            />
+          )}
 
           {insights.length > 0 && (
             <div className="rounded-xl border border-line bg-surface p-5" aria-live="polite">
