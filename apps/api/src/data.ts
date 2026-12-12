@@ -183,10 +183,14 @@ export function mag7FromBoard(board: BoardRow[]): Mag7Preview {
 }
 
 export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}): DataSource {
-  const client = createPublicClient({ chain: base, transport: http(opts.rpcUrl), batch: { multicall: true } });
-  // History walks thousands of feed rounds. Base's public RPC rate-limits shared hosts, so these reads fall back to a
-  // second public endpoint when the first refuses.
+  // Base's public RPC rate-limits shared hosts like Vercel (HTTP 429), so every read falls back through other public
+  // Base endpoints when the one before refuses.
   const rpcs = [opts.rpcUrl, "https://base-rpc.publicnode.com", "https://base.llamarpc.com", "https://base.drpc.org", "https://1rpc.io/base"];
+  const client = createPublicClient({
+    chain: base,
+    transport: fallback(rpcs.map((url) => http(url))),
+    batch: { multicall: true },
+  });
   const historyClients = rpcs.map((url) => createPublicClient({ chain: base, transport: http(url, { retryCount: 1 }) }));
   const historyClient = createPublicClient({ chain: base, transport: fallback(rpcs.map((url) => http(url))) });
   const api = new StocksApi();
