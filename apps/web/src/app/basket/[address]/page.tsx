@@ -22,12 +22,13 @@ export default async function BasketPage({ params }: { params: Promise<{ address
   const { address } = await params;
   if (!isAddress(address)) notFound();
   const isMag7 = address.toLowerCase() === BASE_STOCKS_DEPLOYMENTS.bMAG7.toLowerCase();
-  const [basket, restricted, history, weekend, icons] = await Promise.all([
+  const [basket, restricted, history, weekend, icons, board] = await Promise.all([
     api.basket(address as Address).catch(() => null),
     isTradingRestricted(),
     api.history(address as Address).catch(() => null),
     isMag7 ? api.weekend().catch(() => null) : Promise.resolve(null),
     stockIcons(),
+    api.board().catch(() => []),
   ]);
   if (!basket) notFound();
 
@@ -127,6 +128,14 @@ export default async function BasketPage({ params }: { params: Promise<{ address
             symbol={basket.symbol}
             navPerUnit={nav}
             pools={basket.components.map((c) => c.pool!)}
+            parts={basket.components.map((c) => ({
+              symbol: c.symbol,
+              icon: icons.get(c.token.toLowerCase()),
+              unitAmount: Number(c.unitAmount) / 1e8,
+              sharesPerUnit: Number(c.sharesPerUnit) / 1e8,
+              price: board.find((r) => r.token.toLowerCase() === c.token.toLowerCase())?.price,
+              marketPrice: c.marketPrice,
+            }))}
           />
         )}
         <TradePanel

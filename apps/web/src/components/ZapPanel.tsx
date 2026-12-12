@@ -11,6 +11,17 @@ import {
 } from "wagmi";
 import { USDC, basketZapAbi, withSlippage } from "@base-stocks/sdk";
 import { num, usd } from "@/lib/format";
+import { StockLogo } from "@/components/StockLogo";
+
+/** One stock in the basket, for the cost breakdown. Prices in USD per token. */
+export interface ZapPart {
+  symbol: string;
+  icon?: string;
+  unitAmount: number;
+  sharesPerUnit: number;
+  price?: number;
+  marketPrice?: number;
+}
 
 const SLIPPAGE_BPS = 100; // 1%
 const DEADLINE_SECONDS = 20 * 60;
@@ -28,14 +39,17 @@ export function ZapPanel({
   symbol,
   pools,
   navPerUnit,
+  parts = [],
 }: {
   zap: Address;
   basket: Address;
   symbol: string;
   pools: Address[];
   navPerUnit: number;
+  parts?: ZapPart[];
 }) {
   const [mode, setMode] = useState<"buy" | "sell">("buy");
+  const [open, setOpen] = useState(false);
   const [input, setInput] = useState("0.1");
   const { address } = useConnection();
 
@@ -215,6 +229,18 @@ export function ZapPanel({
         </div>
       </dl>
 
+      {parts.length > 0 && units > 0n && (
+        <Breakdown
+          parts={parts}
+          units={Number(units) / 1e18}
+          quotedUsd={quotedUsd}
+          mode={mode}
+          vsNavBps={vsNavBps}
+          open={open}
+          onToggle={() => setOpen((o) => !o)}
+        />
+      )}
+
       <button
         onClick={act}
         disabled={disabled}
@@ -230,5 +256,100 @@ export function ZapPanel({
         Unused USDC is refunded.
       </p>
     </aside>
+  );
+}
+
+/**
+ * Where the money goes: each stock's cost at its 24/7 pool price against its feed value, the stock with the
+ * biggest premium, what the remainder (fees and price impact) comes to, and what you end up owning.
+ */
+function Breakdown({
+  parts,
+  units,
+  quotedUsd,
+  mode,
+  vsNavBps,
+  open,
+  onToggle,
+}: {
+  parts: ZapPart[];
+  units: number;
+  quotedUsd?: number;
+  mode: "buy" | "sell";
+  vsNavBps?: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const rows = parts.map((p) => {
+    const tokens = p.unitAmount * units;
+    const pool = p.marketPrice !== undefined ? tokens * p.marketPrice : undefined;
+    const nav = p.price !== undefined ? tokens * p.price : undefined;
+    const prem = pool !== undefined && nav ? pool / nav - 1 : undefined;
+    return { ...p, tokens, pool, nav, prem, shares: p.sharesPerUnit * units };
+  });
+  const poolTotal = rows.every((r) => r.pool !== undefined) ? rows.reduce((a, r) => a + r.pool!, 0) : undefined;
+  const dearest = rows.filter((r) => r.prem !== undefined).sort((a, b) => b.prem! - a.prem!)[0];
+  const costs =
+    quotedUsd !== undefined && poolTotal !== undefined
+      ? mode === "buy"
+        ? quotedUsd - poolTotal
+        : poolTotal - quotedUsd
+      : undefined;
+  const closed = [0, 6].includes(new Date().getUTCDay());
+  const notes: string[] = [];
+  if (vsNavBps !== undefined && Math.abs(vsNavBps) >= 100)
+    notes.push(
+      `${mode === "buy" ? "You'd pay" : "You'd get"} ${(Math.abs(vsNavBps) / 100).toFixed(2)}% ${vsNavBps > 0 ? "above" : "below"} value${closed ? ": weekend pools can drift from Friday's close" : ""}.`,
+    );
+  if (dearest && dearest.prem! > 0.005 && mode === "buy")
+    notes.push(`${dearest.symbol.replace(/c$/, "")} is the priciest to buy right now (+${(dearest.prem! * 100).toFixed(2)}% over its feed value).`);
+
+  return (
+    <div className="rounded-lg bg-tint p-3 text-sm">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center justify-between">
+        <span className="font-medium">{mode === "buy" ? "Where your USDC goes" : "Where your USDC comes from"}</span>
+        <span className="text-xs text-accent-ink">{open ? "Hide" : "Show"}</span>
+      </button>
+      {costs !== undefined && (
+        <p className="mt-1 text-xs text-muted">
+          {usd(poolTotal!)} of stock at pool prices, plus {usd(Math.max(0, costs))} in pool fees and price impact.
+        </p>
+      )}
+      {notes.map((n) => (
+        <p key={n} className="mt-1 text-xs text-warn">
+          {n}
+        </p>
+      ))}
+      {open && (
+        <table className="mt-3 w-full text-xs">
+          <thead className="text-left text-muted">
+            <tr>
+              <th className="pb-1 font-medium">Stock</th>
+              <th className="pb-1 text-right font-medium">Shares</th>
+              <th className="pb-1 text-right font-medium">Cost</th>
+              <th className="pb-1 text-right font-medium">vs feed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.symbol}>
+                <td className="py-1">
+                  <span className="flex items-center gap-1.5">
+                    <StockLogo src={r.icon} symbol={r.symbol} size={16} />
+                    {r.symbol.replace(/c$/, "")}
+                  </span>
+                </td>
+                <td className="num py-1 text-right">{num(r.shares, 5)}</td>
+                <td className="num py-1 text-right">{r.pool === undefined ? "–" : usd(r.pool)}</td>
+                <td className={`num py-1 text-right ${r.prem !== undefined && r.prem > 0.005 ? "text-warn" : "text-muted"}`}>
+                  {r.prem === undefined ? "–" : `${r.prem >= 0 ? "+" : ""}${(r.prem * 100).toFixed(2)}%`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {open && <p className="mt-2 text-xs text-muted">Shares are company shares you end up owning through the basket, dividends included.</p>}
+    </div>
   );
 }
