@@ -120,7 +120,7 @@ export default async function Landing() {
 
       {weekend && (
         <section className="mt-10">
-          <WeekendPanel w={weekend} />
+          <WeekendPanel w={weekend} icons={new Map(stocks.filter((s) => s.iconUrl).map((s) => [s.symbol.toLowerCase(), s.iconUrl!]))} />
         </section>
       )}
 

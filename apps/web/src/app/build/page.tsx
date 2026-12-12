@@ -1,11 +1,12 @@
 import { api } from "@/lib/api";
 import { BasketBuilder } from "@/components/BasketBuilder";
+import { stockIcons } from "@/lib/icons";
 
 export const dynamic = "force-dynamic";
 
 export default async function BuildPage() {
   // An API outage renders a notice instead of an error page.
-  const board = await api.board().catch(() => []);
+  const [board, icons] = await Promise.all([api.board().catch(() => []), stockIcons()]);
   return (
     <div className="space-y-6">
       <div>
@@ -23,6 +24,7 @@ export default async function BuildPage() {
           feed: r.feed,
           price: r.price,
           hasPool: !!r.pool,
+          icon: icons.get(r.token.toLowerCase()),
         }))}
       />
     </div>

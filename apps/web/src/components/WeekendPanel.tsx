@@ -2,6 +2,8 @@ import { BMAG7_MORPHO_MARKET_ID } from "@base-stocks/sdk";
 import type { WeekendJson } from "@/lib/api";
 import { basescan, usd } from "@/lib/format";
 import { Logo } from "@/components/Brand";
+import { StockLogo } from "@/components/StockLogo";
+import { Pip } from "@/components/Pip";
 
 const utc = (s: number) =>
   new Date(s * 1000).toLocaleString("en-GB", {
@@ -17,7 +19,7 @@ function hoursAgo(s: number) {
 }
 
 /** Live: what a lender would see for bMAG7 right now, feed vs pool vs the guarded oracle. */
-export function WeekendPanel({ w }: { w: WeekendJson }) {
+export function WeekendPanel({ w, icons }: { w: WeekendJson; icons?: Map<string, string> }) {
   const now = Date.now() / 1000;
   const day = new Date().getUTCDay();
   const closed = day === 6 || day === 0 || now - w.feedsUpdatedAt > 6 * 3600;
@@ -37,6 +39,11 @@ export function WeekendPanel({ w }: { w: WeekendJson }) {
     <div className="rounded-3xl border border-line bg-surface p-5 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
+          <Pip
+            mood={closed ? "asleep" : "awake"}
+            size={44}
+            title={closed ? "Pip is asleep: markets are closed" : "Pip is awake: markets are open"}
+          />
           <span className="relative flex h-2.5 w-2.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good opacity-60" />
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-good" />
@@ -52,6 +59,7 @@ export function WeekendPanel({ w }: { w: WeekendJson }) {
         </span>
       </div>
       <p className="mt-2 text-sm text-muted">
+        {closed && "Pip sleeps when markets close. Your basket doesn't: mint, redeem and borrow keep working. "}
         Chainlink feeds last updated {hoursAgo(w.feedsUpdatedAt)} ({utc(w.feedsUpdatedAt)}).
       </p>
 
@@ -92,7 +100,12 @@ export function WeekendPanel({ w }: { w: WeekendJson }) {
           <tbody>
             {w.components.map((c) => (
               <tr key={c.symbol} className="border-b border-line last:border-0">
-                <td className="py-2 font-medium">{c.symbol.replace(/c$/, "")}</td>
+                <td className="py-2 font-medium">
+                  <span className="flex items-center gap-2">
+                    <StockLogo src={icons?.get(c.symbol.toLowerCase())} symbol={c.symbol} size={20} />
+                    {c.symbol.replace(/c$/, "")}
+                  </span>
+                </td>
                 <td className="num py-2 text-right">{usd(c.feedPrice)}</td>
                 <td className="num py-2 text-right">{c.marketPrice === undefined ? "–" : usd(c.marketPrice)}</td>
                 <td

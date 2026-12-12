@@ -6,6 +6,8 @@ import { parseEventLogs, type Address } from "viem";
 import { useConnection, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { BASE_STOCKS_DEPLOYMENTS, basketFactoryAbi } from "@base-stocks/sdk";
 import { num, usd } from "@/lib/format";
+import { StockLogo } from "@/components/StockLogo";
+import { Pip } from "@/components/Pip";
 
 interface Draft {
   ok: true;
@@ -23,6 +25,7 @@ export interface BuilderStock {
   feed: Address;
   price: number;
   hasPool: boolean;
+  icon?: string;
 }
 
 /** NAV staleness bound stored in the basket (covers a long weekend). */
@@ -129,13 +132,18 @@ export function BasketBuilder({ stocks }: { stocks: BuilderStock[] }) {
   return (
     <div className="space-y-6">
     <form onSubmit={describe} className="rounded-xl border border-line bg-surface p-5">
-      <label htmlFor="idea" className="font-medium">
-        Describe your basket
-      </label>
-      <p className="mt-1 text-sm text-muted">
-        Say what you want to own in plain words. Claude drafts the stocks and weights from the stocks below that can be
-        bought with USDC, and fills in the builder. You can change anything before you create it.
-      </p>
+      <div className="flex items-start gap-4">
+        <Pip mood={drafting ? "thinking" : "awake"} size={52} />
+        <div>
+          <label htmlFor="idea" className="font-medium">
+            Describe your basket
+          </label>
+          <p className="mt-1 text-sm text-muted">
+            Say what you want to own in plain words. Claude drafts the stocks and weights from the stocks below that
+            can be bought with USDC, and fills in the builder. You can change anything before you create it.
+          </p>
+        </div>
+      </div>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input
           id="idea"
@@ -210,6 +218,7 @@ export function BasketBuilder({ stocks }: { stocks: BuilderStock[] }) {
                   <td className="px-5 py-2.5">
                     <label className="flex cursor-pointer items-center gap-2">
                       <input type="checkbox" checked={on} onChange={() => toggle(s.token)} />
+                      <StockLogo src={s.icon} symbol={s.symbol} size={22} />
                       <span className="font-medium">{s.symbol}</span>
                       {!s.hasPool && <span className="text-xs text-muted">no USDC pool</span>}
                     </label>
