@@ -1,5 +1,6 @@
 "use client";
 
+import { PipLoader } from "@/components/PipLoader";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { erc20Abi, isAddress, type Address } from "viem";
@@ -123,7 +124,7 @@ export function Portfolio({
       {!who ? (
         <Empty text="Connect a wallet or paste an address to see its baskets and stocks." />
       ) : reads.isLoading || !view ? (
-        <p className="text-sm text-muted">Reading balances from Base…</p>
+        <PipLoader label="Reading balances from Base…" />
       ) : view.held.length === 0 && view.direct.length === 0 ? (
         <Empty text="This wallet holds no baskets or tokenized stocks yet.">
           <Link href="/markets" className="mt-4 inline-block rounded-lg bg-accent px-4 py-2 font-medium text-white hover:bg-accent-hover">

@@ -1,5 +1,6 @@
 "use client";
 
+import { PipLoader } from "@/components/PipLoader";
 import { useState } from "react";
 
 /** Button that asks Claude for a short summary of the basket, from on-chain data only. */
@@ -37,6 +38,7 @@ export function ExplainBasket({ address }: { address: string }) {
       >
         {state.busy ? "Explaining…" : "Explain this basket"}
       </button>
+      {state.busy && <PipLoader inline mood="thinking" size={26} label="Claude is reading the basket's on-chain data…" />}
       {state.error && <span className="text-sm text-warn">{state.error}</span>}
     </div>
   );

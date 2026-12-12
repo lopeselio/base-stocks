@@ -251,7 +251,10 @@ export function BasketBuilder({
     <div className="space-y-6">
       <form onSubmit={describe} className="rounded-xl border border-line bg-surface p-5">
         <div className="flex items-start gap-4">
-          <Pip mood={drafting ? "thinking" : "awake"} size={52} />
+          <span className={drafting ? "pip-hop relative inline-block" : "inline-block"}>
+            <Pip mood={drafting ? "thinking" : "awake"} size={52} live />
+            {drafting && <span className="pip-shadow" aria-hidden />}
+          </span>
           <div>
             <label htmlFor="idea" className="font-medium">
               Describe your basket
