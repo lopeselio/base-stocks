@@ -72,3 +72,32 @@ export function statsOf(s: Series): Stats {
   };
 }
 
+
+/** A market closure: where prices sat flat for 48 hours or more, and how far they jumped when trading resumed. */
+export interface Gap {
+  /** Unix seconds of the last price before the closure, and of the first one after. */
+  closedAt: number;
+  reopenedAt: number;
+  gap: number;
+}
+
+/** Closures in a price series on the shared grid (weekends and long holidays), oldest first. */
+export function closures(prices: (number | null)[], from: number, step: number, minHours = 48): Gap[] {
+  const out: Gap[] = [];
+  const need = Math.ceil((minHours * 3600) / step);
+  let i = 0;
+  while (i < prices.length) {
+    const p = prices[i];
+    if (p == null) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j + 1 < prices.length && prices[j + 1] === p) j++;
+    if (j - i >= need && j + 1 < prices.length && prices[j + 1] != null) {
+      out.push({ closedAt: from + i * step, reopenedAt: from + (j + 1) * step, gap: prices[j + 1]! / p - 1 });
+    }
+    i = j + 1;
+  }
+  return out;
+}

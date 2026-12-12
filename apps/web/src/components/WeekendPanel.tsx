@@ -5,6 +5,9 @@ import { Logo } from "@/components/Brand";
 import { StockLogo } from "@/components/StockLogo";
 import { Pip } from "@/components/Pip";
 import { BorrowSimulator } from "@/components/BorrowSimulator";
+import { WeekendGaps } from "@/components/WeekendGaps";
+import type { StockHistoryJson } from "@/lib/api";
+import type { Holdings } from "@/lib/perf";
 
 const utc = (s: number) =>
   new Date(s * 1000).toLocaleString("en-GB", {
@@ -20,7 +23,17 @@ function hoursAgo(s: number) {
 }
 
 /** Live: what a lender would see for bMAG7 right now, feed vs pool vs the guarded oracle. */
-export function WeekendPanel({ w, icons }: { w: WeekendJson; icons?: Map<string, string> }) {
+export function WeekendPanel({
+  w,
+  icons,
+  history,
+  holdings,
+}: {
+  w: WeekendJson;
+  icons?: Map<string, string>;
+  history?: StockHistoryJson | null;
+  holdings?: Holdings;
+}) {
   const now = Date.now() / 1000;
   const day = new Date().getUTCDay();
   const closed = day === 6 || day === 0 || now - w.feedsUpdatedAt > 6 * 3600;
@@ -139,6 +152,8 @@ export function WeekendPanel({ w, icons }: { w: WeekendJson; icons?: Map<string,
           />
         );
       })()}
+
+      {history && holdings && <WeekendGaps hist={history} holdings={holdings} bandBps={w.maxDeviationBps} />}
 
       <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
         <span className="flex items-center gap-1.5">

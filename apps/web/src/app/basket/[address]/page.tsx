@@ -131,7 +131,12 @@ export default async function BasketPage({ params }: { params: Promise<{ address
         {weekend && (
           <div>
             <h2 className="mb-3 text-xl font-semibold tracking-tight">Lending price, right now</h2>
-            <WeekendPanel w={weekend} icons={icons} />
+            <WeekendPanel
+              w={weekend}
+              icons={icons}
+              history={history}
+              holdings={new Map(basket.components.map((c) => [c.token.toLowerCase(), Number(c.unitAmount) / 1e8]))}
+            />
           </div>
         )}
       </div>

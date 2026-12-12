@@ -16,12 +16,14 @@ export const dynamic = "force-dynamic";
 const GITHUB = "https://github.com/lopeselio/base-stocks";
 
 export default async function Landing() {
-  const [board, baskets, stocks, weekend] = await Promise.all([
+  const [board, baskets, stocks, weekend, history] = await Promise.all([
     api.board().catch(() => []),
     api.baskets().catch(() => []),
     api.stocks().catch(() => []),
     api.weekend().catch(() => null),
+    api.stockHistory().catch(() => null),
   ]);
+  const mag7 = baskets.find((b) => b.symbol === "bMAG7");
   const icon = new Map(stocks.map((s) => [s.contractAddress.toLowerCase(), s.iconUrl]));
   const listed = stocks.length || 498;
   const bmag7 = baskets.find((b) => b.address.toLowerCase() === BASE_STOCKS_DEPLOYMENTS.bMAG7.toLowerCase());
@@ -120,7 +122,14 @@ export default async function Landing() {
 
       {weekend && (
         <section className="mt-10">
-          <WeekendPanel w={weekend} icons={new Map(stocks.filter((s) => s.iconUrl).map((s) => [s.symbol.toLowerCase(), s.iconUrl!]))} />
+          <WeekendPanel
+            w={weekend}
+            icons={new Map(stocks.filter((s) => s.iconUrl).map((s) => [s.symbol.toLowerCase(), s.iconUrl!]))}
+            history={history}
+            holdings={
+              mag7 ? new Map(mag7.components.map((c) => [c.token.toLowerCase(), Number(c.unitAmount) / 1e8])) : undefined
+            }
+          />
         </section>
       )}
 
