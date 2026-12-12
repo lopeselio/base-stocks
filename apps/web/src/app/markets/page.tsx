@@ -3,11 +3,17 @@ import { api } from "@/lib/api";
 import { ago, basescan, num, usd } from "@/lib/format";
 import { Change } from "@/components/Change";
 import { isBackfilled, themeOf } from "@/lib/themes";
+import { LogoStack, StockLogo, stockIcons } from "@/components/StockLogo";
 
 export const dynamic = "force-dynamic";
 
 export default async function Markets() {
-  const [board, preview, deployed] = await Promise.all([api.board(), api.mag7(), api.baskets().catch(() => [])]);
+  const [board, preview, deployed, icons] = await Promise.all([
+    api.board(),
+    api.mag7(),
+    api.baskets().catch(() => []),
+    stockIcons(),
+  ]);
 
   return (
     <div className="space-y-14">
@@ -37,9 +43,15 @@ export default async function Markets() {
                   <span className="font-semibold">{b.symbol}</span>
                   <span className="num text-lg">{usd(b.navPerUnit)}</span>
                 </div>
-                <p className="mt-1 text-sm text-muted">
-                  {b.name} · {b.components.map((c) => c.symbol.replace(/c$/, "")).join(" ")}
-                </p>
+                <div className="mt-2 flex items-center gap-3">
+                  <LogoStack
+                    size={22}
+                    items={b.components.map((c) => ({ symbol: c.symbol, src: icons.get(c.token.toLowerCase()) }))}
+                  />
+                  <p className="text-sm text-muted">
+                    {b.name} · {b.components.map((c) => c.symbol.replace(/c$/, "")).join(" ")}
+                  </p>
+                </div>
                 {themeOf(b.address) && (
                   <p className="mt-3 text-sm leading-relaxed">{themeOf(b.address)!.description}</p>
                 )}
@@ -110,7 +122,8 @@ export default async function Markets() {
               {board.map((r) => (
                 <tr key={r.symbol} className="border-b border-line last:border-0">
                   <td className="px-5 py-3">
-                    <a href={basescan(r.token)} className="font-medium hover:text-accent-ink">
+                    <a href={basescan(r.token)} className="flex items-center gap-2.5 font-medium hover:text-accent-ink">
+                      <StockLogo src={icons.get(r.token.toLowerCase())} symbol={r.symbol} size={22} />
                       {r.symbol}
                     </a>
                   </td>

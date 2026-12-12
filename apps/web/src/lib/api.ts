@@ -28,6 +28,8 @@ export interface ListingRow {
   multiplier: number;
   navPrice?: number;
   supply: number;
+  /** Coinbase's logo for the company, when it has one. */
+  iconUrl?: string;
 }
 
 export interface PreviewComponent {

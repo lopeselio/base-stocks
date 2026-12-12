@@ -2,6 +2,8 @@ import Link from "next/link";
 import { BASE_STOCKS_DEPLOYMENTS, BMAG7_MORPHO_MARKET_ID } from "@base-stocks/sdk";
 import { api } from "@/lib/api";
 import { basescan, short, usd } from "@/lib/format";
+import { Change } from "@/components/Change";
+import { StockLogo } from "@/components/StockLogo";
 import { BuiltOnBase } from "@/components/Brand";
 import { InView } from "@/components/landing/InView";
 import { WeekChart } from "@/components/landing/WeekChart";
@@ -13,7 +15,13 @@ export const dynamic = "force-dynamic";
 const GITHUB = "https://github.com/lopeselio/base-stocks";
 
 export default async function Landing() {
-  const [board, baskets] = await Promise.all([api.board().catch(() => []), api.baskets().catch(() => [])]);
+  const [board, baskets, stocks] = await Promise.all([
+    api.board().catch(() => []),
+    api.baskets().catch(() => []),
+    api.stocks().catch(() => []),
+  ]);
+  const icon = new Map(stocks.map((s) => [s.contractAddress.toLowerCase(), s.iconUrl]));
+  const listed = stocks.length || 498;
   const bmag7 = baskets.find((b) => b.address.toLowerCase() === BASE_STOCKS_DEPLOYMENTS.bMAG7.toLowerCase());
   const nvda = board.find((r) => r.symbol.startsWith("NVDA"));
   const nav = bmag7?.navPerUnit;
@@ -66,6 +74,26 @@ export default async function Landing() {
             Read the code
           </a>
         </div>
+        {board.length > 0 && (
+          <div className="lp-tape mt-12 overflow-hidden" aria-label="Stocks held by the baskets, with live prices">
+            <div className="lp-tape-row flex w-max gap-3">
+              {[0, 1].map((copy) =>
+                board.map((r) => (
+                  <span
+                    key={`${copy}-${r.token}`}
+                    aria-hidden={copy === 1}
+                    className="flex items-center gap-2.5 rounded-full border border-line bg-surface py-1.5 pr-4 pl-1.5 text-sm"
+                  >
+                    <StockLogo src={icon.get(r.token.toLowerCase())} symbol={r.symbol} size={26} />
+                    <span className="font-medium">{r.symbol.replace(/c$/, "")}</span>
+                    <span className="num">{usd(r.price)}</span>
+                    <Change value={r.return7d} className="text-xs" />
+                  </span>
+                )),
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="overflow-hidden rounded-3xl bg-[#0000ff] p-5 text-white sm:p-10">
@@ -90,10 +118,34 @@ export default async function Landing() {
 
       <section className="py-20 sm:py-28">
         <p className="max-w-[46ch] text-2xl leading-snug font-medium tracking-tight sm:text-3xl">
-          Base lists 488 Coinbase stocks. Only 14 have a Chainlink price, and every one of those holds Friday&apos;s
-          value until Sunday night. Lenders, index funds and AI agents all need a price they can trust at any hour.
+          Base lists {listed} Coinbase stocks. Only {board.length || 14} have a Chainlink price, and every one of those
+          holds Friday&apos;s value until Sunday night. Lenders, index funds and AI agents all need a price they can trust at any hour.
           base-stocks provides one, along with the contracts that depend on it.
         </p>
+        <div className="mt-14">
+          <p className="text-sm text-muted">Built on</p>
+          <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {PARTNERS.map((p) => (
+              <li key={p.name}>
+                <a
+                  href={p.href}
+                  className="flex h-full items-center gap-3 rounded-xl border border-line px-4 py-3 hover:border-accent"
+                >
+                  {p.logo === "base" ? (
+                    <span className="h-7 w-7 shrink-0 rounded-[5px] bg-[#0000ff]" aria-hidden />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.logo} alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-md" />
+                  )}
+                  <span className="leading-tight">
+                    <span className="block text-sm font-semibold">{p.name}</span>
+                    <span className="block text-xs text-muted">{p.role}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       <div className="space-y-24 sm:space-y-32">
@@ -121,9 +173,9 @@ export default async function Landing() {
 
         <Feature
           title="Build your own index"
-          body="Pick stocks and weights, name the basket and deploy it from your wallet. Every basket holds its stocks one to one, has no owner and charges no fees, and reinvested dividends grow it automatically."
+          body="Describe it in plain words and Claude drafts the stocks and weights, or pick them yourself. Name it and deploy it from your wallet. Every basket holds its stocks one to one, has no owner and charges no fees, and reinvested dividends grow it automatically."
           fact="Three themed baskets are live and buyable with USDC: AI Compute, Frontier (SpaceX, Anthropic, Tesla, NVIDIA) and Crypto Balance Sheet."
-          link={{ href: "/markets", label: "See the baskets" }}
+          link={{ href: "/build", label: "Describe your basket" }}
         >
           <WeightBars />
         </Feature>
@@ -139,6 +191,39 @@ export default async function Landing() {
           <AgentTerminal lines={conversation} />
         </Feature>
       </div>
+
+      <section className="mt-28 sm:mt-36">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Tools for builders and agents</h2>
+            <p className="mt-4 max-w-[60ch] leading-relaxed text-muted">
+              Everything the app uses is published for you to build on: two npm packages, an agent provider, a Bankr
+              skill, a public API and the Solidity libraries.
+            </p>
+          </div>
+          <a href={GITHUB} className="font-medium text-accent-ink hover:underline">
+            All of it on GitHub
+          </a>
+        </div>
+        <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {TOOLS.map((t) => (
+            <li key={t.name} className="flex flex-col rounded-2xl border border-line p-5">
+              <div className="flex items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={t.logo} alt="" width={28} height={28} className="h-7 w-7 rounded-md" />
+                <a href={t.href} className="font-semibold hover:text-accent-ink">
+                  {t.name}
+                </a>
+                {t.badge && <span className="ml-auto rounded-full bg-tint px-2 py-0.5 text-xs text-muted">{t.badge}</span>}
+              </div>
+              <p className="mt-3 flex-1 text-sm leading-relaxed text-muted">{t.body}</p>
+              <code className="mt-4 block rounded-lg bg-[#0a0b0d] px-3 py-2.5 font-mono text-[12.5px] leading-relaxed break-all text-[#e7e9ee]">
+                {t.cmd}
+              </code>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section className="mt-28 border-t border-line pt-14 sm:mt-36">
         <div className="grid gap-10 md:grid-cols-[1fr_1.4fr]">
@@ -174,8 +259,8 @@ export default async function Landing() {
           Use the app, or build on the same contracts.
         </h2>
         <p className="mt-4 max-w-[56ch] leading-relaxed text-muted">
-          Everything here is MIT licensed: the Solidity contracts, the TypeScript SDK, the API, the MCP server and the
-          AgentKit provider. Trading is unavailable to US persons.
+          Everything here is MIT licensed: the Solidity contracts, the TypeScript SDK, the API, the MCP server, the
+          AgentKit provider and the Bankr skill. Trading is unavailable to US persons.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/markets" className="rounded-lg bg-accent px-5 py-3 font-medium text-white hover:bg-accent-hover">
@@ -192,6 +277,65 @@ export default async function Landing() {
     </div>
   );
 }
+
+const PARTNERS = [
+  { name: "Base", role: "Mainnet, Base Account", logo: "base", href: "https://base.org" },
+  { name: "Coinbase", role: "Tokenized stocks", logo: "/logos/coinbase.svg", href: "https://www.coinbase.com" },
+  { name: "Chainlink", role: "NAV price feeds", logo: "/logos/chainlink.svg", href: "https://chain.link" },
+  { name: "Aerodrome", role: "Swaps and TWAPs", logo: "/logos/aerodrome.png", href: "https://aerodrome.finance" },
+  { name: "Morpho", role: "Lending market", logo: "/logos/morpho.png", href: "https://morpho.org" },
+  { name: "Bankr", role: "Agent skill", logo: "/logos/bankr.png", href: "https://bankr.bot" },
+];
+
+const TOOLS = [
+  {
+    name: "@base-stocks/sdk",
+    logo: "/logos/npm.svg",
+    badge: "npm",
+    href: "https://www.npmjs.com/package/@base-stocks/sdk",
+    body: "TypeScript and viem. Lists every tokenized stock, reads balances with share multipliers, prices from the feed or the pool with staleness checks, and reads baskets and past feed prices.",
+    cmd: "npm i @base-stocks/sdk viem",
+  },
+  {
+    name: "@base-stocks/mcp",
+    logo: "/logos/mcp.svg",
+    badge: "npm",
+    href: "https://www.npmjs.com/package/@base-stocks/mcp",
+    body: "An MCP server for Claude and other agents: nine tools for stocks, prices, portfolios, baskets, mint previews and corporate actions.",
+    cmd: "claude mcp add base-stocks -- npx -y @base-stocks/mcp",
+  },
+  {
+    name: "AgentKit provider",
+    logo: "/logos/coinbase.svg",
+    badge: "GitHub",
+    href: `${GITHUB}/tree/main/packages/agentkit`,
+    body: "Coinbase AgentKit actions: price any stock, read a portfolio, and quote, buy or sell baskets with USDC from the agent's wallet.",
+    cmd: "actionProviders: [baseStocksActionProvider()]",
+  },
+  {
+    name: "Bankr skill",
+    logo: "/logos/bankr.png",
+    badge: "Submitted",
+    href: "https://github.com/BankrBot/skills/pull/921",
+    body: "Lets a Bankr agent price stocks and buy or sell baskets. It returns unsigned transactions after checking the wallet's USDC and gas.",
+    cmd: "base-stocks.mjs quote buy 1",
+  },
+  {
+    name: "Public API",
+    logo: "/icon.svg",
+    href: "https://base-stocks-api.vercel.app/v1/board",
+    body: "JSON for the live board, every listing, baskets with 7 and 30 day returns, and mint previews. No key needed.",
+    cmd: "curl base-stocks-api.vercel.app/v1/baskets",
+  },
+  {
+    name: "Solidity libraries",
+    logo: "/logos/solidity.svg",
+    badge: "Foundry",
+    href: `${GITHUB}/tree/main/packages/contracts/src`,
+    body: "PoolPriceLib for Aerodrome TWAPs, GuardedPriceLib for weekend-safe prices, and B20ForkUtils so fork tests work with B20 precompiles.",
+    cmd: "GuardedPriceLib.price(token, feed, pool, params)",
+  },
+];
 
 function Feature({
   title,
