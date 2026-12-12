@@ -22,11 +22,21 @@ export function WeekendGaps({
 }) {
   const basket = valueSeries(hist, holdings);
   if (!basket) return null;
-  const grid = basket.v.map((v) => Number(v.toFixed(6)));
-  const from = basket.t[0]!;
-  const gaps = closures(grid, from, hist.step);
-  if (gaps.length === 0) return null;
+  // Closure dates come from the holdings' own feeds (a single feed ticking over a weekend shouldn't hide it);
+  // the basket's gap is then its value just before reopening against just after.
   const stocks = hist.stocks.filter((s) => holdings.has(s.token.toLowerCase()));
+  const calendar = stocks
+    .map((s) => closures(s.prices, hist.from, hist.step))
+    .reduce((a, b) => (b.length > a.length ? b : a), [] as ReturnType<typeof closures>);
+  const at = (t: number) => basket.v[basket.t.indexOf(t)];
+  const gaps = calendar
+    .map((g) => {
+      const before = at(g.reopenedAt - hist.step);
+      const after = at(g.reopenedAt);
+      return before && after ? { ...g, gap: after / before - 1 } : undefined;
+    })
+    .filter((g): g is NonNullable<typeof g> => !!g);
+  if (gaps.length === 0) return null;
   const rows = gaps.slice(-4).map((g) => {
     // The stock that moved most across the same closure.
     let worst: { symbol: string; gap: number } | undefined;

@@ -312,7 +312,8 @@ function Breakdown({
       </button>
       {costs !== undefined && (
         <p className="mt-1 text-xs text-muted">
-          {usd(poolTotal!)} of stock at pool prices, plus {usd(Math.max(0, costs))} in pool fees and price impact.
+          {usd(poolTotal!)} of stock at pool prices, plus{" "}
+          {costs < 0.01 ? "under $0.01" : usd(costs)} in pool fees and price impact.
         </p>
       )}
       {notes.map((n) => (
