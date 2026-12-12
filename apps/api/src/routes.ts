@@ -63,6 +63,12 @@ export async function registerRoutes(app: FastifyInstance, { data, corsOrigin = 
     return { baskets: await data.baskets() };
   });
 
+  app.get("/v1/history", async (_req, reply) => {
+    if (!data.stockHistory) return reply.code(404).send({ error: "not available" });
+    reply.header("cache-control", cache(600));
+    return data.stockHistory();
+  });
+
   app.get("/v1/weekend", async (_req, reply) => {
     if (!data.weekend) return reply.code(404).send({ error: "not available" });
     reply.header("cache-control", cache(30));

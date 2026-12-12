@@ -1,31 +1,55 @@
 import { api } from "@/lib/api";
 import { BasketBuilder } from "@/components/BasketBuilder";
-import { stockIcons } from "@/lib/icons";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "Build a basket" };
+
 export default async function BuildPage() {
   // An API outage renders a notice instead of an error page.
-  const [board, icons] = await Promise.all([api.board().catch(() => []), stockIcons()]);
+  const [board, listings, baskets, history] = await Promise.all([
+    api.board().catch(() => []),
+    api.stocks().catch(() => []),
+    api.baskets().catch(() => []),
+    api.stockHistory().catch(() => undefined),
+  ]);
+  const listing = new Map(listings.map((l) => [l.contractAddress.toLowerCase(), l]));
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Build a basket</h1>
         <p className="mt-2 max-w-2xl text-muted">
           Pick stocks and weights, and deploy your own onchain index. It holds the stocks 1:1, compounds dividends
-          automatically, and is buyable with USDC when every component has an Aerodrome pool.
+          automatically, and is buyable with USDC when every stock has an Aerodrome pool.
         </p>
       </div>
       {board.length === 0 && <p className="text-warn">Stock prices are unavailable right now. Try again shortly.</p>}
       <BasketBuilder
-        stocks={board.map((r) => ({
-          symbol: r.symbol,
-          token: r.token,
-          feed: r.feed,
-          price: r.price,
-          hasPool: !!r.pool,
-          icon: icons.get(r.token.toLowerCase()),
+        stocks={board.map((r) => {
+          const l = listing.get(r.token.toLowerCase());
+          return {
+            symbol: r.symbol,
+            name: l?.name,
+            token: r.token,
+            feed: r.feed,
+            price: r.price,
+            hasPool: !!r.pool,
+            icon: l?.iconUrl,
+            stale: r.stale,
+            premiumBps: r.premiumBps,
+            return7d: r.return7d,
+            return30d: r.return30d,
+          };
+        })}
+        baskets={baskets.map((b) => ({
+          symbol: b.symbol,
+          address: b.address,
+          tokens: b.components.map((c) => c.token),
+          amounts: b.components.map((c) => Number(c.unitAmount) / 1e8),
+          return7d: b.return7d,
+          return30d: b.return30d,
         }))}
+        history={history}
       />
     </div>
   );

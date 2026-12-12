@@ -123,7 +123,16 @@ export interface HistoryJson {
   points: { t: number; value: number }[];
 }
 
+/** Price history for every stock with a feed, on one shared 6-hour grid, so clients can value any mix instantly. */
+export interface StockHistoryJson {
+  /** Unix seconds of the first point, and the spacing between points. */
+  from: number;
+  step: number;
+  stocks: { symbol: string; token: Address; prices: (number | null)[] }[];
+}
+
 export interface DataSource {
+  stockHistory?(): Promise<StockHistoryJson>;
   /** Optional: live only (tests can leave them out). */
   weekend?(): Promise<WeekendJson>;
   history?(address: Address): Promise<HistoryJson>;
@@ -374,6 +383,32 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     return out.sort((a, b) => a.t - b.t);
   }
 
+  const stockHistory = cached(60 * 60_000, async (): Promise<StockHistoryJson> => {
+    const rows = await board();
+    const step = 6 * 3600;
+    const now = Math.floor(Date.now() / 1000);
+    const from = Math.floor((now - 30 * DAY) / step) * step;
+    const series = await Promise.all(rows.map((r) => feedRounds(r.feed, from).catch(() => [])));
+    const n = Math.floor((now - from) / step) + 1;
+    return {
+      from,
+      step,
+      stocks: rows.map((r, i) => {
+        const rounds = series[i]!;
+        const prices: (number | null)[] = [];
+        let k = 0;
+        let last: number | null = null;
+        for (let j = 0; j < n; j++) {
+          const t = from + j * step;
+          while (k < rounds.length && rounds[k]!.t <= t) last = rounds[k++]!.p;
+          prices.push(last === null ? null : Number(last.toFixed(4)));
+        }
+        prices[n - 1] = r.price; // end on today's price
+        return { symbol: r.symbol, token: r.token, prices };
+      }),
+    };
+  });
+
   const basketHistory = cachedBy(60 * 60_000, async (address: Address): Promise<HistoryJson> => {
     const b = await basket(address);
     const now = Math.floor(Date.now() / 1000);
@@ -454,6 +489,7 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
 
   return {
     weekend,
+    stockHistory,
     history: basketHistory,
     board,
     stocks,
