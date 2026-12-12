@@ -9,11 +9,14 @@ export function Pip({
   size = 64,
   className = "",
   title,
+  live = false,
 }: {
   mood?: PipMood;
   size?: number;
   className?: string;
   title?: string;
+  /** Blink, and float the z's when asleep. */
+  live?: boolean;
 }) {
   const id = `pip-${mood}`;
   return (
@@ -24,7 +27,7 @@ export function Pip({
       role={title ? "img" : undefined}
       aria-hidden={title ? undefined : true}
       aria-label={title}
-      className={`shrink-0 ${mood === "thinking" ? "pip-bob" : ""} ${className}`}
+      className={`shrink-0 overflow-visible ${mood === "thinking" ? "pip-bob" : ""} ${live ? "pip-live" : ""} ${className}`}
     >
       <defs>
         <mask id={id}>
@@ -47,7 +50,7 @@ export function Pip({
 
 function Face({ mood }: { mood: PipMood }) {
   const eye = (cx: number, cy: number, dx = 0, dy = 0) => (
-    <g key={cx}>
+    <g key={cx} className="pip-eye">
       <circle cx={cx} cy={cy} r="5.2" fill="#fff" />
       <circle cx={cx + dx} cy={cy + dy} r="2.6" fill="#0a0b0d" />
     </g>
@@ -59,7 +62,7 @@ function Face({ mood }: { mood: PipMood }) {
           <path d="M16 26q5 4 10 0" />
           <path d="M41 22q5 4 10 0" />
           <path d="M29 40q4 2.5 8 0" />
-          <g stroke="none" fill="#0a0b0d" fontFamily="ui-sans-serif, system-ui" fontWeight="700">
+          <g stroke="none" fill="#0a0b0d" fontFamily="ui-sans-serif, system-ui" fontWeight="700" className="pip-z">
             <text x="52" y="11" fontSize="9">z</text>
             <text x="58" y="4" fontSize="6">z</text>
           </g>
