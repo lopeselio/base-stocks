@@ -3,7 +3,8 @@ import { api } from "@/lib/api";
 import { ago, basescan, num, usd } from "@/lib/format";
 import { Change } from "@/components/Change";
 import { isBackfilled, themeOf } from "@/lib/themes";
-import { LogoStack, StockLogo, stockIcons } from "@/components/StockLogo";
+import { LogoStack, StockLogo } from "@/components/StockLogo";
+import { stockIcons } from "@/lib/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -91,7 +92,7 @@ export default async function Markets() {
                 </div>
               </div>
             </div>
-            <ComponentTable rows={preview.components} />
+            <ComponentTable rows={preview.components.map((c) => ({ ...c, icon: icons.get(c.symbol.toLowerCase()) }))} />
           </div>
         )}
       </section>
@@ -172,7 +173,7 @@ export default async function Markets() {
 function ComponentTable({
   rows,
 }: {
-  rows: { symbol: string; units: number; shares: number; price: number; value: number; stale: boolean }[];
+  rows: { symbol: string; units: number; shares: number; price: number; value: number; stale: boolean; icon?: string }[];
 }) {
   return (
     <div className="overflow-x-auto">
@@ -189,7 +190,12 @@ function ComponentTable({
         <tbody>
           {rows.map((c) => (
             <tr key={c.symbol} className="border-b border-line last:border-0">
-              <td className="px-5 py-3 font-medium">{c.symbol}</td>
+              <td className="px-5 py-3 font-medium">
+                <span className="flex items-center gap-2.5">
+                  <StockLogo src={c.icon} symbol={c.symbol} size={22} />
+                  {c.symbol}
+                </span>
+              </td>
               <td className="num px-5 py-3 text-right">{num(c.units)}</td>
               <td className="num px-5 py-3 text-right">{num(c.shares, 8)}</td>
               <td className={`num px-5 py-3 text-right ${c.stale ? "text-warn" : ""}`}>{usd(c.price)}</td>

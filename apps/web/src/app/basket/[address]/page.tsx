@@ -10,6 +10,8 @@ import { BASE_STOCKS_DEPLOYMENTS } from "@base-stocks/sdk";
 import { ExplainBasket } from "@/components/ExplainBasket";
 import { HistoryChart } from "@/components/HistoryChart";
 import { WeekendPanel } from "@/components/WeekendPanel";
+import { StockLogo } from "@/components/StockLogo";
+import { stockIcons } from "@/lib/icons";
 
 /** BasketZap (buy/sell baskets with USDC). Override with NEXT_PUBLIC_BASKET_ZAP, e.g. on a local fork. */
 const ZAP = (process.env.NEXT_PUBLIC_BASKET_ZAP || BASE_STOCKS_DEPLOYMENTS.basketZap) as Address;
@@ -20,11 +22,12 @@ export default async function BasketPage({ params }: { params: Promise<{ address
   const { address } = await params;
   if (!isAddress(address)) notFound();
   const isMag7 = address.toLowerCase() === BASE_STOCKS_DEPLOYMENTS.bMAG7.toLowerCase();
-  const [basket, restricted, history, weekend] = await Promise.all([
+  const [basket, restricted, history, weekend, icons] = await Promise.all([
     api.basket(address as Address).catch(() => null),
     isTradingRestricted(),
     api.history(address as Address).catch(() => null),
     isMag7 ? api.weekend().catch(() => null) : Promise.resolve(null),
+    stockIcons(),
   ]);
   if (!basket) notFound();
 
@@ -92,7 +95,8 @@ export default async function BasketPage({ params }: { params: Promise<{ address
               {basket.components.map((c) => (
                 <tr key={c.token} className="border-b border-line last:border-0">
                   <td className="px-5 py-3">
-                    <a href={basescan(c.token)} className="font-medium hover:text-accent-ink">
+                    <a href={basescan(c.token)} className="flex items-center gap-2.5 font-medium hover:text-accent-ink">
+                      <StockLogo src={icons.get(c.token.toLowerCase())} symbol={c.symbol} size={24} />
                       {c.symbol}
                     </a>
                   </td>
@@ -110,7 +114,7 @@ export default async function BasketPage({ params }: { params: Promise<{ address
         {weekend && (
           <div>
             <h2 className="mb-3 text-xl font-semibold tracking-tight">Lending price, right now</h2>
-            <WeekendPanel w={weekend} />
+            <WeekendPanel w={weekend} icons={icons} />
           </div>
         )}
       </div>
@@ -133,6 +137,7 @@ export default async function BasketPage({ params }: { params: Promise<{ address
             token: c.token,
             symbol: c.symbol,
             unitAmount: c.unitAmount,
+            icon: icons.get(c.token.toLowerCase()),
           }))}
         />
       </div>
