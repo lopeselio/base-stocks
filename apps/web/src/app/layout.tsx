@@ -50,6 +50,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <Link href="/build" className="hidden hover:text-ink sm:inline">
                   Build a basket
                 </Link>
+                <Link href="/portfolio" className="hidden hover:text-ink sm:inline">
+                  Portfolio
+                </Link>
                 <Link href="/docs" className="hidden hover:text-ink sm:inline">
                   Docs
                 </Link>
