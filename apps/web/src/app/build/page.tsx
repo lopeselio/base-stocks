@@ -7,10 +7,11 @@ export const metadata = { title: "Build a basket" };
 
 export default async function BuildPage() {
   // An API outage renders a notice instead of an error page.
-  const [board, listings, baskets] = await Promise.all([
+  const [board, listings, baskets, history] = await Promise.all([
     api.board().catch(() => []),
     api.stocks().catch(() => []),
     api.baskets().catch(() => []),
+    api.stockHistory().catch(() => undefined),
   ]);
   const listing = new Map(listings.map((l) => [l.contractAddress.toLowerCase(), l]));
   return (
@@ -44,9 +45,11 @@ export default async function BuildPage() {
           symbol: b.symbol,
           address: b.address,
           tokens: b.components.map((c) => c.token),
+          amounts: b.components.map((c) => Number(c.unitAmount) / 1e8),
           return7d: b.return7d,
           return30d: b.return30d,
         }))}
+        history={history}
       />
     </div>
   );

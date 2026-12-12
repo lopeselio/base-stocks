@@ -91,6 +91,12 @@ export interface WeekendJson {
   }[];
 }
 
+export interface StockHistoryJson {
+  from: number;
+  step: number;
+  stocks: { symbol: string; token: Address; prices: (number | null)[] }[];
+}
+
 export interface HistoryJson {
   basket: Address;
   points: { t: number; value: number }[];
@@ -119,4 +125,5 @@ export const api = {
   basket: (address: Address) => get<BasketJson>(`/v1/baskets/${address}`, 15),
   history: (address: Address) => get<HistoryJson>(`/v1/baskets/${address}/history`, 600),
   weekend: () => get<WeekendJson>("/v1/weekend", 30),
+  stockHistory: () => get<StockHistoryJson>("/v1/history", 600),
 };
