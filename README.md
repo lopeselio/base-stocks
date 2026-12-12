@@ -3,7 +3,7 @@
 **Open-source developer toolkit for Coinbase tokenized stocks (B20) on Base.**
 Built in public for [Base Stocks Maxxing](https://www.base.org/stocksmaxxing) (Nov 5 – Dec 12, 2026).
 
-**Live:** app https://base-stocks-web.vercel.app · API https://base-stocks-api.vercel.app/v1/board ·
+**Live:** app https://punnet.lopeselio.online · API https://base-stocks-api.vercel.app/v1/board ·
 bMAG7 on Base [`0xaBf06F7e…D0BF`](https://basescan.org/address/0xaBf06F7e25E1cAbDB9D25FB80aAcD6D3d25eD0BF) ·
 BasketZap [`0xE0Ac3EAc…98a1`](https://basescan.org/address/0xE0Ac3EAc27f9AB89f28c14b6B0a7329B7Dc398a1) ·
 BasketOracle [`0x896eAb04…21E4`](https://basescan.org/address/0x896eAb049D3Fba66bf0d4651A42dFe8A779C21E4) ·
