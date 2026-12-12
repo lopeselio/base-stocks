@@ -1,7 +1,10 @@
 import { createPublicClient, http, type Address } from "viem";
 import { base } from "viem/chains";
 import {
+  BASE_STOCKS_DEPLOYMENTS,
   KNOWN_STOCKS,
+  aggregatorV3Abi,
+  basketOracleAbi,
   StocksApi,
   feedFor,
   findUsdcPool,
@@ -88,7 +91,42 @@ export interface Mag7Preview {
   components: { symbol: string; units: number; shares: number; price: number; value: number; stale: boolean }[];
 }
 
+/** The weekend story for one basket: frozen feeds, the 24/7 pool price, and what the guarded oracle answers now. */
+export interface WeekendJson {
+  basket: Address;
+  symbol: string;
+  oracle: Address;
+  /** Value from Chainlink NAV feeds (frozen while markets are closed). */
+  feedValue: number;
+  /** Value from Aerodrome 30-minute TWAPs. */
+  marketValue?: number;
+  /** The oldest feed update among the components, and when the oracle stops trusting it (updatedAt + maxFeedAge). */
+  feedsUpdatedAt: number;
+  feedsTrustedUntil: number;
+  maxFeedAgeSeconds: number;
+  maxDeviationBps: number;
+  /** What BasketOracle.navPerUnit() returns right now, or why it reverted (lending pauses). */
+  oracle_: { ok: true; value: number; poolPriced: number } | { ok: false; reason: string };
+  components: {
+    symbol: string;
+    feedPrice: number;
+    updatedAt: number;
+    marketPrice?: number;
+    gapBps?: number;
+    source: "feed" | "pool" | "paused";
+  }[];
+}
+
+export interface HistoryJson {
+  basket: Address;
+  /** Value of one unit at today's token counts, sampled every 6 hours; from the latest-starting feed onwards. */
+  points: { t: number; value: number }[];
+}
+
 export interface DataSource {
+  /** Optional: live only (tests can leave them out). */
+  weekend?(): Promise<WeekendJson>;
+  history?(address: Address): Promise<HistoryJson>;
   board(): Promise<BoardRow[]>;
   stocks(): Promise<ListingRow[]>;
   mag7(): Promise<Mag7Preview>;
@@ -225,7 +263,8 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
       historySoon(),
       board().catch(() => [] as BoardRow[]),
     ]);
-    // Value one unit now and N days ago at today's share counts (dividend reinvestment is ignored).
+    // Value one unit now and N days ago at today's token counts. Chainlink NAV feeds price one token (multiplier
+    // included), the same basis the basket's own nav() uses, so token amounts are the right weights.
     const unitReturn = (key: "p7" | "p30") => {
       let now = 0;
       let then = 0;
@@ -233,9 +272,9 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
         const price = rows.find((r) => r.token.toLowerCase() === c.token.toLowerCase())?.price;
         const past = hist?.get(c.token.toLowerCase())?.[key];
         if (price === undefined || past === undefined) return undefined;
-        const shares = Number(c.sharesPerUnit) / 1e8; // underlying shares per basket unit, 8 decimals
-        now += shares * price;
-        then += shares * past;
+        const tokens = Number(c.unitAmount) / 1e8; // tokens per basket unit, 8 decimals
+        now += tokens * price;
+        then += tokens * past;
       }
       return change(now, then);
     };
@@ -304,6 +343,109 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     return { ...out, ...bestPrice(out) };
   });
 
+  /** Every round of a feed back to `since` (current phase only), oldest first. Multicall in batches. */
+  async function feedRounds(feed: Address, since: number) {
+    const [roundId] = await client.readContract({ address: feed, abi: aggregatorV3Abi, functionName: "latestRoundData" });
+    const phase = roundId >> 64n;
+    const agg = roundId & ((1n << 64n) - 1n);
+    const out: { t: number; p: number }[] = [];
+    for (let from = agg; from >= 1n; from -= 250n) {
+      const ids: bigint[] = [];
+      for (let k = 0n; k < 250n && from - k >= 1n; k++) ids.push((phase << 64n) | (from - k));
+      const res = await client.multicall({
+        allowFailure: true,
+        contracts: ids.map((id) => ({ address: feed, abi: aggregatorV3Abi, functionName: "getRoundData", args: [id] }) as const),
+      });
+      let done = false;
+      for (const r of res) {
+        if (r.status !== "success") continue;
+        const [, answer, , updatedAt] = r.result as readonly [bigint, bigint, bigint, bigint, bigint];
+        const t = Number(updatedAt);
+        if (t === 0) continue;
+        if (t < since) {
+          out.push({ t, p: Number(answer) / 1e8 }); // one round before the window, to price its start
+          done = true;
+          break;
+        }
+        out.push({ t, p: Number(answer) / 1e8 });
+      }
+      if (done) break;
+    }
+    return out.sort((a, b) => a.t - b.t);
+  }
+
+  const basketHistory = cachedBy(60 * 60_000, async (address: Address): Promise<HistoryJson> => {
+    const b = await basket(address);
+    const now = Math.floor(Date.now() / 1000);
+    const since = now - 30 * DAY;
+    const series = await Promise.all(b.components.map((c) => feedRounds(c.feed, since).catch(() => [])));
+    const step = 6 * 3600;
+    const points: { t: number; value: number }[] = [];
+    for (let t = since; t <= now; t += step) {
+      let value = 0;
+      let ok = true;
+      b.components.forEach((c, i) => {
+        const rounds = series[i]!;
+        let p: number | undefined;
+        for (let k = rounds.length - 1; k >= 0; k--) if (rounds[k]!.t <= t) { p = rounds[k]!.p; break; }
+        if (p === undefined) ok = false;
+        else value += (Number(c.unitAmount) / 1e8) * p; // feeds price one token, like nav()
+      });
+      if (ok) points.push({ t, value: Number(value.toFixed(4)) });
+    }
+    if (points.length) points.push({ t: now, value: b.navPerUnit });
+    return { basket: b.address, points };
+  });
+
+  const weekend = cached(30_000, async (): Promise<WeekendJson> => {
+    const oracle = BASE_STOCKS_DEPLOYMENTS.bMAG7Oracle;
+    const [b, rows, maxFeedAge, maxDeviationBps] = await Promise.all([
+      basket(BASE_STOCKS_DEPLOYMENTS.bMAG7),
+      board(),
+      client.readContract({ address: oracle, abi: basketOracleAbi, functionName: "maxFeedAge" }),
+      client.readContract({ address: oracle, abi: basketOracleAbi, functionName: "maxDeviationBps" }),
+    ]);
+    let oracle_: WeekendJson["oracle_"];
+    try {
+      const [usd, poolPriced] = await client.readContract({ address: oracle, abi: basketOracleAbi, functionName: "navPerUnit" });
+      oracle_ = { ok: true, value: Number(usd) / 1e18, poolPriced: Number(poolPriced) };
+    } catch (e) {
+      const err = e as { cause?: { data?: { errorName?: string } }; shortMessage?: string };
+      oracle_ = { ok: false, reason: err.cause?.data?.errorName ?? err.shortMessage ?? "reverted" };
+    }
+    const now = Date.now() / 1000;
+    const age = Number(maxFeedAge);
+    const dev = Number(maxDeviationBps);
+    const components = b.components.map((c) => {
+      const r = rows.find((x) => x.token.toLowerCase() === c.token.toLowerCase());
+      const feedPrice = r?.price ?? 0;
+      const updatedAt = Math.floor((r?.updatedAt ?? 0) / 1000);
+      const marketPrice = c.marketPrice;
+      const gapBps = bps(marketPrice, feedPrice);
+      const fresh = now <= updatedAt + age;
+      const source: "feed" | "pool" | "paused" = fresh
+        ? "feed"
+        : gapBps !== undefined && Math.abs(gapBps) <= dev
+          ? "pool"
+          : "paused";
+      return { symbol: c.symbol, feedPrice, updatedAt, marketPrice, gapBps, source };
+    });
+    const feedsUpdatedAt = Math.min(...components.map((c) => c.updatedAt));
+    return {
+      basket: b.address,
+      symbol: b.symbol,
+      oracle,
+      feedValue: b.navPerUnit,
+      marketValue: b.market?.navPerUnit,
+      feedsUpdatedAt,
+      feedsTrustedUntil: feedsUpdatedAt + age,
+      maxFeedAgeSeconds: age,
+      maxDeviationBps: dev,
+      oracle_,
+      components,
+    };
+  });
+
   const baskets = cached(15_000, async () => {
     if (!opts.factory) return [];
     const addrs = await listBaskets(client, opts.factory);
@@ -311,6 +453,8 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
   });
 
   return {
+    weekend,
+    history: basketHistory,
     board,
     stocks,
     baskets,

@@ -70,6 +70,32 @@ export interface BasketJson {
   return30d?: number;
 }
 
+export interface WeekendJson {
+  basket: Address;
+  symbol: string;
+  oracle: Address;
+  feedValue: number;
+  marketValue?: number;
+  feedsUpdatedAt: number;
+  feedsTrustedUntil: number;
+  maxFeedAgeSeconds: number;
+  maxDeviationBps: number;
+  oracle_: { ok: true; value: number; poolPriced: number } | { ok: false; reason: string };
+  components: {
+    symbol: string;
+    feedPrice: number;
+    updatedAt: number;
+    marketPrice?: number;
+    gapBps?: number;
+    source: "feed" | "pool" | "paused";
+  }[];
+}
+
+export interface HistoryJson {
+  basket: Address;
+  points: { t: number; value: number }[];
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -91,4 +117,6 @@ export const api = {
   mag7: () => get<Mag7Preview>("/v1/baskets/preview/mag7", 30),
   baskets: () => get<{ baskets: BasketJson[] }>("/v1/baskets", 15).then((r) => r.baskets),
   basket: (address: Address) => get<BasketJson>(`/v1/baskets/${address}`, 15),
+  history: (address: Address) => get<HistoryJson>(`/v1/baskets/${address}/history`, 600),
+  weekend: () => get<WeekendJson>("/v1/weekend", 30),
 };
