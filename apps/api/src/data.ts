@@ -186,10 +186,9 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
   const client = createPublicClient({ chain: base, transport: http(opts.rpcUrl), batch: { multicall: true } });
   // History walks thousands of feed rounds. Base's public RPC rate-limits shared hosts, so these reads fall back to a
   // second public endpoint when the first refuses.
-  const historyClient = createPublicClient({
-    chain: base,
-    transport: fallback([http(opts.rpcUrl), http("https://base-rpc.publicnode.com")]),
-  });
+  const rpcs = [opts.rpcUrl, "https://base-rpc.publicnode.com", "https://base.llamarpc.com", "https://base.drpc.org", "https://1rpc.io/base"];
+  const historyClients = rpcs.map((url) => createPublicClient({ chain: base, transport: http(url, { retryCount: 1 }) }));
+  const historyClient = createPublicClient({ chain: base, transport: fallback(rpcs.map((url) => http(url))) });
   const api = new StocksApi();
 
   /** Every stock with a NAV feed, from the API (falls back to the built-in list). */
@@ -370,13 +369,18 @@ export function liveDataSource(opts: { rpcUrl?: string; factory?: Address } = {}
     for (let attempt = 1; ; attempt++) {
       const retry = res.flatMap((r, i) => (r.status === "failure" && !reverted(r.error) ? [i] : []));
       if (retry.length === 0) break;
-      if (attempt > 3) throw new Error(`${retry.length} rounds of ${feed} could not be read`);
-      await new Promise((ok) => setTimeout(ok, 1000 * 2 ** (attempt - 1)));
-      // Smaller each time (25, then 5, then 1 per call), in case the RPC caps the size or gas of one eth_call.
-      const size = [25, 5, 1][attempt - 1]!;
-      for (let k = 0; k < retry.length; k += size) {
-        const part = retry.slice(k, k + size);
-        const again = await historyClient.multicall({ allowFailure: true, contracts: part.map((i) => call(ids[i]!)) });
+      if (attempt > historyClients.length) {
+        const why = (res[retry[0]!] as { error?: BaseError }).error?.shortMessage ?? "unknown";
+        throw new Error(`${retry.length} rounds of ${feed} could not be read: ${why}`);
+      }
+      await new Promise((ok) => setTimeout(ok, 500 * attempt));
+      // Each retry asks the next public RPC, in batches of 50.
+      const rpc = historyClients[attempt % historyClients.length]!;
+      for (let k = 0; k < retry.length; k += 50) {
+        const part = retry.slice(k, k + 50);
+        const again = await rpc
+          .multicall({ allowFailure: true, contracts: part.map((i) => call(ids[i]!)) })
+          .catch((e: unknown) => part.map(() => ({ status: "failure" as const, error: e as Error, result: undefined })));
         part.forEach((i, j) => (res[i] = again[j]!));
       }
     }
