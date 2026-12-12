@@ -3,7 +3,7 @@ import { StockSearch } from "@/components/StockSearch";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "All tokenized stocks · base-stocks" };
+export const metadata = { title: "All tokenized stocks" };
 
 export default async function StocksPage() {
   const stocks = await api.stocks();

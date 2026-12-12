@@ -10,16 +10,19 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.120",
     "@base-org/account": "^2.5.1",
     "@base-stocks/sdk": "workspace:^",
     "@tanstack/react-query": "^5.106.1",
     "@wagmi/core": "3.6.9",
+    "ai": "7.0.185",
     "next": "15.5.29",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "server-only": "^0.0.1",
     "viem": "^2.57.16",
-    "wagmi": "^3.7.11"
+    "wagmi": "^3.7.11",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
