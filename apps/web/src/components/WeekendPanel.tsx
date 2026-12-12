@@ -4,6 +4,7 @@ import { basescan, usd } from "@/lib/format";
 import { Logo } from "@/components/Brand";
 import { StockLogo } from "@/components/StockLogo";
 import { Pip } from "@/components/Pip";
+import { BorrowSimulator } from "@/components/BorrowSimulator";
 
 const utc = (s: number) =>
   new Date(s * 1000).toLocaleString("en-GB", {
@@ -125,6 +126,20 @@ export function WeekendPanel({ w, icons }: { w: WeekendJson; icons?: Map<string,
           </tbody>
         </table>
       </div>
+      {(() => {
+        const widest = w.components
+          .filter((c) => c.gapBps !== undefined)
+          .sort((a, b) => Math.abs(b.gapBps!) - Math.abs(a.gapBps!))[0];
+        return (
+          <BorrowSimulator
+            value={w.oracle_.ok ? w.oracle_.value : w.feedValue}
+            bandBps={w.maxDeviationBps}
+            largestGapBps={widest?.gapBps}
+            largestGapSymbol={widest?.symbol.replace(/c$/, "")}
+          />
+        );
+      })()}
+
       <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
         <span className="flex items-center gap-1.5">
           <Logo size={14} /> Read from{" "}
