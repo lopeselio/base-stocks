@@ -14,6 +14,7 @@ import { USDC, basketZapAbi, withSlippage } from "@base-stocks/sdk";
 import { num, usd } from "@/lib/format";
 import { StockLogo } from "@/components/StockLogo";
 import { gasWithHeadroom } from "@/lib/gas";
+import { DATA_SUFFIX } from "@/lib/builderCode";
 
 /** One stock in the basket, for the cost breakdown. Prices in USD per token. */
 export interface ZapPart {
@@ -134,12 +135,14 @@ export function ZapPanel({
               abi: erc20Abi,
               functionName: "approve",
               args: [zap, limit],
+              dataSuffix: DATA_SUFFIX,
             }
           : {
               address: basket,
               abi: erc20Abi,
               functionName: "approve",
               args: [zap, units],
+              dataSuffix: DATA_SUFFIX,
             },
       );
       return;
@@ -154,7 +157,7 @@ export function ZapPanel({
     setEstimating(true);
     const gas = await gasWithHeadroom(client, address, request);
     setEstimating(false);
-    writeContract({ ...request, gas });
+    writeContract({ ...request, gas, dataSuffix: DATA_SUFFIX });
   }
 
   const quotedUsd = quoted === undefined ? undefined : Number(quoted) / 1e6;

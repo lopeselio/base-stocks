@@ -6,6 +6,7 @@ import { useConnection, useReadContracts, useWaitForTransactionReceipt, useWrite
 import { stockBasketAbi } from "@base-stocks/sdk";
 import { num } from "@/lib/format";
 import { StockLogo } from "@/components/StockLogo";
+import { DATA_SUFFIX } from "@/lib/builderCode";
 
 interface Component {
   token: Address;
@@ -87,6 +88,7 @@ export function TradePanel({
         abi: erc20Abi,
         functionName: "approve",
         args: [basket, required[needApproval]!],
+        dataSuffix: DATA_SUFFIX,
       });
     } else {
       writeContract({
@@ -94,6 +96,7 @@ export function TradePanel({
         abi: stockBasketAbi,
         functionName: mode,
         args: [amount, address],
+        dataSuffix: DATA_SUFFIX,
       });
     }
   }

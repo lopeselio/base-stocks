@@ -13,6 +13,7 @@ import { BuilderPerformance, Sparkline, type Holdings } from "@/components/Build
 import type { StockHistoryJson } from "@/lib/api";
 import { draftQuery, type DraftParams } from "@/lib/draft";
 import { statsOf, valueSeries } from "@/lib/perf";
+import { DATA_SUFFIX } from "@/lib/builderCode";
 
 interface Draft {
   ok: true;
@@ -242,7 +243,7 @@ export function BasketBuilder({
       ] as const,
     };
     const gas = address ? await gasWithHeadroom(client, address, request) : undefined;
-    writeContract({ ...request, gas });
+    writeContract({ ...request, gas, dataSuffix: DATA_SUFFIX });
   }
 
   const busy = isPending || receipt.isLoading;
