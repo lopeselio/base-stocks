@@ -8,7 +8,7 @@ import { TradePanel } from "@/components/TradePanel";
 import { ZapPanel } from "@/components/ZapPanel";
 import { BASE_STOCKS_DEPLOYMENTS } from "@base-stocks/sdk";
 import { ExplainBasket } from "@/components/ExplainBasket";
-import { HistoryChart } from "@/components/HistoryChart";
+import { BuilderPerformance } from "@/components/BuilderPerformance";
 import { WeekendPanel } from "@/components/WeekendPanel";
 import { StockLogo } from "@/components/StockLogo";
 import { stockIcons } from "@/lib/icons";
@@ -22,12 +22,14 @@ export default async function BasketPage({ params }: { params: Promise<{ address
   const { address } = await params;
   if (!isAddress(address)) notFound();
   const isMag7 = address.toLowerCase() === BASE_STOCKS_DEPLOYMENTS.bMAG7.toLowerCase();
-  const [basket, restricted, history, weekend, icons] = await Promise.all([
+  const [basket, restricted, history, weekend, icons, board, mag7] = await Promise.all([
     api.basket(address as Address).catch(() => null),
     isTradingRestricted(),
-    api.history(address as Address).catch(() => null),
+    api.stockHistory().catch(() => null),
     isMag7 ? api.weekend().catch(() => null) : Promise.resolve(null),
     stockIcons(),
+    api.board().catch(() => []),
+    isMag7 ? Promise.resolve(null) : api.basket(BASE_STOCKS_DEPLOYMENTS.bMAG7).catch(() => null),
   ]);
   if (!basket) notFound();
 
@@ -80,7 +82,22 @@ export default async function BasketPage({ params }: { params: Promise<{ address
           )}
         </div>
 
-        {history && <HistoryChart h={history} />}
+        {history && (
+          <BuilderPerformance
+            title="Last 30 days"
+            selfLabel={basket.symbol}
+            hist={history}
+            holdings={new Map(basket.components.map((c) => [c.token.toLowerCase(), Number(c.unitAmount) / 1e8]))}
+            benchmark={
+              mag7 ? new Map(mag7.components.map((c) => [c.token.toLowerCase(), Number(c.unitAmount) / 1e8])) : undefined
+            }
+            labels={
+              new Map(
+                basket.components.map((c) => [c.token.toLowerCase(), { symbol: c.symbol, icon: icons.get(c.token.toLowerCase()) }]),
+              )
+            }
+          />
+        )}
 
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full min-w-[520px] text-sm">
@@ -89,6 +106,7 @@ export default async function BasketPage({ params }: { params: Promise<{ address
                 <th className="px-5 py-3 font-medium">Component</th>
                 <th className="px-5 py-3 text-right font-medium">Tokens / unit</th>
                 <th className="px-5 py-3 text-right font-medium">Shares / unit</th>
+                <th className="px-5 py-3 text-right font-medium">Extra shares</th>
               </tr>
             </thead>
             <tbody>
@@ -102,19 +120,36 @@ export default async function BasketPage({ params }: { params: Promise<{ address
                   </td>
                   <td className="num px-5 py-3 text-right">{num(Number(c.unitAmount) / 1e8, 8)}</td>
                   <td className="num px-5 py-3 text-right">{num(Number(c.sharesPerUnit) / 1e8, 8)}</td>
+                  <td className="num px-5 py-3 text-right text-xs">
+                    <Extra tokens={Number(c.unitAmount)} shares={Number(c.sharesPerUnit)} />
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p className="text-sm text-muted">
-          Shares per unit grow when dividends are reinvested, because each stock token&apos;s multiplier rises. The
-          basket never needs rebalancing.
+          Shares per unit grow when dividends are reinvested, because each stock token&apos;s multiplier rises.{" "}
+          {(() => {
+            const added = basket.components.reduce((a, c) => {
+              const m = Number(c.sharesPerUnit) / Number(c.unitAmount);
+              const price = board.find((r) => r.token.toLowerCase() === c.token.toLowerCase())?.price ?? 0;
+              return m > 1 && m < 1.5 ? a + (Number(c.unitAmount) / 1e8) * price * (1 - 1 / m) : a;
+            }, 0);
+            return added > 0
+              ? `Reinvested dividends account for ${usd(added)} of each unit's ${usd(nav)}, with no one rebalancing.`
+              : "The basket never needs rebalancing.";
+          })()}
         </p>
         {weekend && (
           <div>
             <h2 className="mb-3 text-xl font-semibold tracking-tight">Lending price, right now</h2>
-            <WeekendPanel w={weekend} icons={icons} />
+            <WeekendPanel
+              w={weekend}
+              icons={icons}
+              history={history}
+              holdings={new Map(basket.components.map((c) => [c.token.toLowerCase(), Number(c.unitAmount) / 1e8]))}
+            />
           </div>
         )}
       </div>
@@ -127,6 +162,14 @@ export default async function BasketPage({ params }: { params: Promise<{ address
             symbol={basket.symbol}
             navPerUnit={nav}
             pools={basket.components.map((c) => c.pool!)}
+            parts={basket.components.map((c) => ({
+              symbol: c.symbol,
+              icon: icons.get(c.token.toLowerCase()),
+              unitAmount: Number(c.unitAmount) / 1e8,
+              sharesPerUnit: Number(c.sharesPerUnit) / 1e8,
+              price: board.find((r) => r.token.toLowerCase() === c.token.toLowerCase())?.price,
+              marketPrice: c.marketPrice,
+            }))}
           />
         )}
         <TradePanel
@@ -152,4 +195,12 @@ function Stat({ label, value }: { label: string; value: string }) {
       <div className="num text-xl font-semibold">{value}</div>
     </div>
   );
+}
+
+/** Shares above one per token: reinvested dividends, or a split when the multiplier is large. */
+function Extra({ tokens, shares }: { tokens: number; shares: number }) {
+  const m = shares / tokens;
+  if (!Number.isFinite(m) || m <= 1.000001) return <span className="text-muted">–</span>;
+  if (m >= 1.5) return <span className="text-muted">{Math.round(m)}:1 split</span>;
+  return <span className="text-good">+{((m - 1) * 100).toFixed(2)}% dividends</span>;
 }

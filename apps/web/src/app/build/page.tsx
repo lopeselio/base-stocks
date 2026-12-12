@@ -1,11 +1,29 @@
 import { api } from "@/lib/api";
+import type { Metadata } from "next";
 import { BasketBuilder } from "@/components/BasketBuilder";
+import { draftQuery, parseDraft } from "@/lib/draft";
+
+type Search = Promise<Record<string, string | string[] | undefined>>;
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Build a basket" };
+export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
+  const d = parseDraft(await searchParams);
+  if (!d) return { title: "Build a basket" };
+  const title = d.name ? `${d.name} (draft basket)` : "A draft basket";
+  const q = draftQuery({ ...d, picks: d.picks.map((p) => ({ symbol: p.ticker, weight: p.weight })) });
+  const image = { url: `/api/og/draft?${q}`, width: 1200, height: 630 };
+  const description = `${d.picks.map((p) => p.ticker).join(", ")}. See how it would have done over 30 days, then create it on Base.`;
+  return {
+    title,
+    description,
+    openGraph: { title, description, images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image.url] },
+  };
+}
 
-export default async function BuildPage() {
+export default async function BuildPage({ searchParams }: { searchParams: Search }) {
+  const draft = parseDraft(await searchParams);
   // An API outage renders a notice instead of an error page.
   const [board, listings, baskets, history] = await Promise.all([
     api.board().catch(() => []),
@@ -50,6 +68,7 @@ export default async function BuildPage() {
           return30d: b.return30d,
         }))}
         history={history}
+        initial={draft}
       />
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { parseEventLogs, type Address } from "viem";
 import { useConnection, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { BASE_STOCKS_DEPLOYMENTS, basketFactoryAbi } from "@base-stocks/sdk";
@@ -10,6 +10,8 @@ import { StockLogo } from "@/components/StockLogo";
 import { Pip } from "@/components/Pip";
 import { BuilderPerformance, Sparkline, type Holdings } from "@/components/BuilderPerformance";
 import type { StockHistoryJson } from "@/lib/api";
+import { draftQuery, type DraftParams } from "@/lib/draft";
+import { statsOf, valueSeries } from "@/lib/perf";
 
 interface Draft {
   ok: true;
@@ -68,15 +70,26 @@ export function BasketBuilder({
   stocks,
   baskets = [],
   history,
+  initial,
 }: {
   stocks: BuilderStock[];
   baskets?: BuilderBasket[];
   history?: StockHistoryJson;
+  /** A draft opened from a shared link. */
+  initial?: DraftParams;
 }) {
-  const [weights, setWeights] = useState<Record<string, number>>({});
-  const [unitValue, setUnitValue] = useState("100");
-  const [name, setName] = useState("");
-  const [symbol, setSymbol] = useState("");
+  const [weights, setWeights] = useState<Record<string, number>>(() =>
+    Object.fromEntries(
+      (initial?.picks ?? []).flatMap((p) => {
+        const s = stocks.find((x) => tick(x.symbol).toUpperCase() === p.ticker);
+        return s ? [[s.token, p.weight]] : [];
+      }),
+    ),
+  );
+  const [unitValue, setUnitValue] = useState(String(initial?.value ?? 100));
+  const [name, setName] = useState(initial?.name ?? "");
+  const [symbol, setSymbol] = useState(initial?.symbol ?? "");
+  const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
   const [onlyPooled, setOnlyPooled] = useState(false);
   const [sort, setSort] = useState<"30d" | "7d" | "az">("30d");
@@ -143,6 +156,33 @@ export function BasketBuilder({
     const m = baskets.find((b) => b.symbol === "bMAG7");
     return m?.amounts ? new Map(m.tokens.map((t, i) => [t.toLowerCase(), m.amounts![i]!])) : undefined;
   }, [baskets]);
+  // Keep the address bar in step with the draft, so the link always reopens what's on screen.
+  const link = rows.length
+    ? draftQuery({
+        picks: rows.map((r) => ({ symbol: r.symbol, weight: weights[r.token]! })),
+        name: name.trim() || undefined,
+        symbol: symbol.trim() || undefined,
+        value: Number(unitValue) || undefined,
+      })
+    : "";
+  useEffect(() => {
+    const t = setTimeout(() => window.history.replaceState(null, "", link ? `/build?${link}` : "/build"), 300);
+    return () => clearTimeout(t);
+  }, [link]);
+  const myStats = useMemo(() => {
+    const s = history ? valueSeries(history, holdings) : undefined;
+    return s ? statsOf(s) : undefined;
+  }, [history, holdings]);
+
+  async function copyLink() {
+    await navigator.clipboard.writeText(`${window.location.origin}/build?${link}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+  const shareText = `${name.trim() || "My basket"}: ${rows.map((r) => tick(r.symbol)).join(", ")}${
+    myStats ? `. ${pct(myStats.ret)} over 30 days` : ""
+  }. Built with Punnet on Base.`;
+
   const sparks = useMemo(
     () => new Map((history?.stocks ?? []).map((s) => [s.token.toLowerCase(), s.prices])),
     [history],
@@ -433,7 +473,14 @@ export function BasketBuilder({
             )}
           </div>
 
-          {history && <BuilderPerformance hist={history} holdings={holdings} benchmark={benchmark} />}
+          {history && (
+            <BuilderPerformance
+              hist={history}
+              holdings={holdings}
+              benchmark={benchmark}
+              labels={new Map(rows.map((r) => [r.token.toLowerCase(), { symbol: r.symbol, icon: r.icon }]))}
+            />
+          )}
 
           {insights.length > 0 && (
             <div className="rounded-xl border border-line bg-surface p-5" aria-live="polite">
@@ -500,6 +547,33 @@ export function BasketBuilder({
               <span className="text-muted">Value per unit</span>
               <span className="num">{usd(navNow)}</span>
             </div>
+
+            {rows.length > 0 && (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={copyLink}
+                  className="flex-1 rounded-lg border border-line py-2 font-medium hover:border-accent"
+                >
+                  {copied ? "Link copied" : "Copy link"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.open(
+                      `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(
+                        `${window.location.origin}/build?${link}`,
+                      )}`,
+                      "_blank",
+                      "noopener",
+                    )
+                  }
+                  className="flex-1 rounded-lg border border-line py-2 font-medium hover:border-accent"
+                >
+                  Post on X
+                </button>
+              </div>
+            )}
 
             <button
               onClick={create}

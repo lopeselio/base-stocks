@@ -11,7 +11,7 @@ export const wagmiConfig = createConfig({
   chains: [base],
   // Base Account first: a passkey smart wallet that needs no extension or seed phrase.
   connectors: [
-    baseAccount({ appName: "base-stocks", appLogoUrl: "https://base-stocks-web.vercel.app/icon.svg" }),
+    baseAccount({ appName: "Punnet", appLogoUrl: "https://punnet.lopeselio.online/icon.svg" }),
     injected(),
   ],
   transports: { [base.id]: http(process.env.NEXT_PUBLIC_BASE_RPC_URL) },
