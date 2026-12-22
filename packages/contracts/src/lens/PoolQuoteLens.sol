@@ -13,10 +13,25 @@ contract PoolQuoteLens is ICLSwapCallback {
     uint160 internal constant MIN_SQRT_PRICE_LIMIT = 4295128740;
     uint160 internal constant MAX_SQRT_PRICE_LIMIT = 1461446703485210103244672773810124308346321380000;
 
+    /// @notice Many quotes in one eth_call: `quote` for each (pools[i], tokensIn[i], amountsIn[i]).
+    ///         A pool that reverts for another reason gives (0, 0) instead of failing the whole batch.
+    function quoteMany(address[] calldata pools, address[] calldata tokensIn, uint256[] calldata amountsIn)
+        external
+        returns (uint256[] memory amountsInUsed, uint256[] memory amountsOut)
+    {
+        amountsInUsed = new uint256[](pools.length);
+        amountsOut = new uint256[](pools.length);
+        for (uint256 i; i < pools.length; ++i) {
+            try this.quote(pools[i], tokensIn[i], amountsIn[i]) returns (uint256 a, uint256 b) {
+                (amountsInUsed[i], amountsOut[i]) = (a, b);
+            } catch {}
+        }
+    }
+
     /// @return amountInUsed Raw `tokenIn` the pool would take: less than `amountIn` if it runs out of liquidity.
     /// @return amountOut Raw units of the other token the pool would pay.
     function quote(address pool, address tokenIn, uint256 amountIn)
-        external
+        public
         returns (uint256 amountInUsed, uint256 amountOut)
     {
         bool zeroForOne = tokenIn == ICLPool(pool).token0();
