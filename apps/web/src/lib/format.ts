@@ -6,8 +6,16 @@ export const usd = (n: number, digits = 2) =>
     maximumFractionDigits: digits,
   });
 
-export const compactUsd = (n: number) =>
-  n.toLocaleString("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
+/**
+ * "$1.2M", "$315.4K", "$196". Written out by hand: Intl's compact notation differs between Node and browsers
+ * ("$196" vs "$196.0"), which breaks hydration in client components.
+ */
+export function compactUsd(n: number) {
+  const a = Math.abs(n);
+  const [d, unit] = a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : a >= 1e3 ? [1e3, "K"] : [1, ""];
+  const v = (a / (d as number)).toFixed(1).replace(/\.0$/, "");
+  return `${n < 0 ? "-" : ""}$${v}${unit}`;
+}
 
 export const num = (n: number, digits = 4) => n.toLocaleString("en-US", { maximumFractionDigits: digits });
 
